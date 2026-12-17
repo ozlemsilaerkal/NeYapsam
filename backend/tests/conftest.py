@@ -11,6 +11,7 @@ from pathlib import Path
 _tmp_dir = Path(tempfile.mkdtemp(prefix="neyapsam-test-"))
 os.environ["DATABASE_URL"] = f"sqlite:///{_tmp_dir / 'test.db'}"
 os.environ["ADMIN_KEY"] = "test-anahtari"
+os.environ["JWT_SECRET"] = "test-icin-en-az-otuz-iki-karakterlik-gizli-anahtar"
 
 from datetime import datetime, timedelta, timezone  # noqa: E402
 
@@ -20,6 +21,7 @@ from sqlmodel import Session, SQLModel  # noqa: E402
 
 from app.database import engine  # noqa: E402
 from app.main import app  # noqa: E402
+from app.ratelimit import login_limiter, register_limiter  # noqa: E402
 from app.services.weather import (  # noqa: E402
     CONDITION_TR,
     BAD_FOR_OUTDOOR,
@@ -34,9 +36,11 @@ ADMIN_HEADERS = {"X-Admin-Key": "test-anahtari"}
 
 @pytest.fixture(autouse=True)
 def clean_db():
-    """Her testten önce tabloları sıfırla; testler birbirini etkilemesin."""
+    """Her testten önce tabloları ve deneme sınırlayıcıları sıfırla; testler birbirini etkilemesin."""
     SQLModel.metadata.drop_all(engine)
     SQLModel.metadata.create_all(engine)
+    login_limiter.reset()
+    register_limiter.reset()
     yield
 
 
@@ -89,3 +93,14 @@ def fake_weather(monkeypatch):
         return report
 
     return _set
+
+
+def register_user(client, email="ayse@example.com", password="gizli1234", role="seeker", name="Ayşe"):
+    """Kullanıcı kaydeder; (token, Authorization header'ı) döndürür."""
+    response = client.post(
+        "/auth/register",
+        json={"email": email, "password": password, "display_name": name, "role": role},
+    )
+    assert response.status_code == 201, response.json()
+    token = response.json()["access_token"]
+    return token, {"Authorization": f"Bearer {token}"}

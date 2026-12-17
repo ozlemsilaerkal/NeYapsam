@@ -6,16 +6,19 @@ from fastapi.responses import JSONResponse
 
 from app import models  # noqa: F401  (tabloların tanınması için import ediliyor)
 from app.database import create_db_and_tables
-from app.routers import events, places, recommendations, weather
+from app.auth import jwt_secret
+from app.routers import auth, events, places, recommendations, weather
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    jwt_secret()  # JWT_SECRET eksikse sunucu hiç açılmasın (güvensiz çalışmaktansa durmak iyidir)
     create_db_and_tables()  # uygulama açılırken tabloları oluştur
     yield
 
 
 app = FastAPI(title="NeYapsam API", lifespan=lifespan)
+app.include_router(auth.router)
 app.include_router(places.router)
 app.include_router(events.router)
 app.include_router(weather.router)

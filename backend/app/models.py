@@ -105,6 +105,34 @@ def check_osm_pair(osm_type, osm_id) -> None:
         raise ValueError("osm_type ve osm_id birlikte verilmeli (ya ikisi de ya hiçbiri)")
 
 
+# ---------- Kullanıcılar ----------
+
+
+class UserRole(str, Enum):
+    seeker = "seeker"        # etkinlik/yer arayan
+    organizer = "organizer"  # etkinlik düzenleyen
+
+
+class User(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    email: str = Field(index=True, unique=True, max_length=254)  # her zaman küçük harfle saklanır
+    password_hash: str  # Argon2 özeti; şifrenin kendisi hiçbir yerde saklanmaz
+    display_name: str = Field(max_length=60)
+    role: UserRole = UserRole.seeker
+    # Artınca kullanıcının tüm eski token'ları geçersiz olur ("tüm cihazlardan çık", şifre değişikliği)
+    token_version: int = 0
+    created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
+
+
+class UserPublic(SQLModel):
+    """API'nin döndürdüğü kullanıcı bilgisi (şifre özeti ve token_version ASLA dışarı çıkmaz)."""
+    id: int
+    email: str
+    display_name: str
+    role: UserRole
+    created_at: datetime
+
+
 # ---------- Yerler ----------
 
 

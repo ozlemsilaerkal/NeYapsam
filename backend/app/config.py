@@ -13,5 +13,9 @@ load_dotenv(BACKEND_DIR / ".env")
 
 ADMIN_KEY: str | None = os.getenv("ADMIN_KEY")
 
+# Giriş token'larını (JWT) imzalayan gizli anahtar. Bilen herkes sahte token üretebilir: asla paylaşma.
+JWT_SECRET: str | None = os.getenv("JWT_SECRET")
+ACCESS_TOKEN_DAYS = 7
+
 # Varsayılan: backend/neyapsam.db. Testlerde başka bir dosya vermek için ortam değişkeni kullanılabilir.
 DATABASE_URL: str = os.getenv("DATABASE_URL", f"sqlite:///{BACKEND_DIR / 'neyapsam.db'}")
