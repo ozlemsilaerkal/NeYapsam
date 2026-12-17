@@ -1,134 +1,157 @@
-"""NeYapsam uygulama ikonlarını üretir: konum iğnesi + içinde güneş.
+"""NeYapsam uygulama ikonlarını üretir: denizin üstünde batan retro çizgili güneş.
 
 Kullanım (Pillow gerekir: pip install pillow):
     python tools/make_icons.py                    # mobile/assets/images içine yazar
     python tools/make_icons.py --preview out.png  # sadece önizleme
 
-Tüm çizim 0..1 arası "birim" koordinatlarda tanımlı; her boyut aynı tasarımdan üretilir.
-Kenarların pürüzsüz olması için 4 kat büyük çizip sonra küçültüyoruz (supersampling).
+Tasarım 0..1 arası "birim" koordinatlarda tanımlı; her dosya aynı tasarımdan üretilir.
+Kenarların pürüzsüz olması için 3 kat büyük çizip sonra küçültüyoruz (supersampling).
 """
 
 import argparse
-import math
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-GREEN = (47, 111, 78, 255)    # #2F6F4E  Muğla çam yeşili (uygulamanın ana rengi)
-CREAM = (247, 245, 240, 255)  # #F7F5F0  uygulamanın arka plan rengi
-SUN = (242, 184, 75, 255)     # #F2B84B  sıcak güneş sarısı
-WHITE = (255, 255, 255, 255)
-CLEAR = (0, 0, 0, 0)
+# ---------- Renkler (gün batımı paleti) ----------
+SKY_TOP = (255, 78, 106)      # #FF4E6A  mercan
+SKY_BOTTOM = (255, 179, 71)   # #FFB347  amber (ufka yakın)
+SUN = (255, 224, 102)         # #FFE066  güneş sarısı
+SEA = (74, 31, 92)            # #4A1F5C  akşam moru
+REFLECTION = (255, 179, 71)   # #FFB347  denizdeki güneş yansıması
 
-SUPERSAMPLE = 4
+# ---------- Geometri (birim koordinatlar, 1024'lük ikon tuvali) ----------
+HORIZON = 0.66
+SUN_R = 0.27
+# Güneşteki yatay boşluklar: (üst kenar, kalınlık) - ufka yaklaştıkça kalınlaşır
+SUN_GAPS = ((0.50, 0.012), (0.555, 0.018), (0.605, 0.024))
+# Denizdeki yansıma çizgileri: (genişlik, üst kenar)
+REFLECTIONS = ((0.36, 0.72), (0.24, 0.79), (0.13, 0.86))
+REFLECTION_H = 0.022
 
-# Ölçekler: 1.0 = tasarım tuvali. Android uyarlanabilir ikonda tuvalin ~2/3'ü görünür,
-# bu yüzden orada daha küçük çiziyoruz ama ekranda ana ikonla aynı büyüklükte görünür.
-ICON_SCALE = 1.12
-ADAPTIVE_SCALE = 0.75
-
-# İğnenin birim koordinatlardaki geometrisi (tasarım tuvalinin ortasında)
-HEAD_CENTER = (0.5, 0.42)
-HEAD_R = 0.22
-TIP = (0.5, 0.80)
-WINDOW_R = 0.15  # iğnenin içindeki yuvarlak "pencere"
-SUN_R = 0.068
-RAY_INNER, RAY_OUTER, RAY_WIDTH = 0.098, 0.122, 0.034
-RAY_COUNT = 6
-
-
-def _pin_polygon(scale: float, size: int) -> tuple[list[tuple[float, float]], tuple[float, float], float]:
-    """İğnenin sivri kısmı: uçtan başa teğet iki doğru. Baş dairesi ayrıca çizilir."""
-    def p(x, y):  # birim koordinatı -> piksel (ortadan ölçekleyerek)
-        return ((0.5 + (x - 0.5) * scale) * size, (0.5 + (y - 0.5) * scale) * size)
-
-    cx, cy = HEAD_CENTER
-    d = TIP[1] - cy
-    beta = math.acos(HEAD_R / d)  # teğet noktalarının açısı
-    down = math.pi / 2
-    left = (cx + HEAD_R * math.cos(down + beta), cy + HEAD_R * math.sin(down + beta))
-    right = (cx + HEAD_R * math.cos(down - beta), cy + HEAD_R * math.sin(down - beta))
-    return [p(*left), p(*TIP), p(*right)], p(cx, cy), HEAD_R * scale * size
+SS = 3  # supersampling katsayısı
+SIZE = 1024
+# Android uyarlanabilir ikonda 108 birimlik tuvalin ortadaki 72'si görünür
+ADAPTIVE_SCALE = 72 / 108
 
 
-def draw_mark(
-    size: int,
-    scale: float,
-    background,
-    pin_color,
-    window_color,
-    sun_color,
-    variant: str = "B",
-) -> Image.Image:
-    big = size * SUPERSAMPLE
-    img = Image.new("RGBA", (big, big), background)
-    draw = ImageDraw.Draw(img)
+class Canvas:
+    """Birim koordinatları piksele çevirir; scale < 1 ise tasarımı ortaya doğru küçültür."""
 
-    polygon, (hx, hy), head_r = _pin_polygon(scale, big)
-    draw.polygon(polygon, fill=pin_color)
-    draw.ellipse((hx - head_r, hy - head_r, hx + head_r, hy + head_r), fill=pin_color)
+    def __init__(self, size: int, scale: float = 1.0, background=(0, 0, 0, 0)):
+        self.n = size * SS
+        self.size = size
+        self.scale = scale
+        self.img = Image.new("RGBA", (self.n, self.n), background)
+        self.draw = ImageDraw.Draw(self.img)
 
-    unit = scale * big  # 1 birimin piksel karşılığı
-    if variant == "A":
-        r = 0.105 * unit
-        draw.ellipse((hx - r, hy - r, hx + r, hy + r), fill=sun_color)
-    else:
-        w = WINDOW_R * unit
-        draw.ellipse((hx - w, hy - w, hx + w, hy + w), fill=window_color)
-        s = SUN_R * unit
-        draw.ellipse((hx - s, hy - s, hx + s, hy + s), fill=sun_color)
-        for i in range(RAY_COUNT):
-            angle = 2 * math.pi * i / RAY_COUNT
-            x1, y1 = hx + RAY_INNER * unit * math.cos(angle), hy + RAY_INNER * unit * math.sin(angle)
-            x2, y2 = hx + RAY_OUTER * unit * math.cos(angle), hy + RAY_OUTER * unit * math.sin(angle)
-            width = RAY_WIDTH * unit
-            draw.line((x1, y1, x2, y2), fill=sun_color, width=round(width))
-            # yuvarlak uçlar
-            for x, y in ((x1, y1), (x2, y2)):
-                draw.ellipse((x - width / 2, y - width / 2, x + width / 2, y + width / 2), fill=sun_color)
+    def x(self, v: float) -> float:
+        return (0.5 + (v - 0.5) * self.scale) * self.n
 
-    return img.resize((size, size), Image.LANCZOS)
+    y = x  # kare tuval: aynı dönüşüm
+
+    def length(self, v: float) -> float:
+        return v * self.scale * self.n
+
+    def result(self) -> Image.Image:
+        return self.img.resize((self.size, self.size), Image.LANCZOS)
 
 
-def build_all(out_dir: Path, variant: str) -> None:
+def _mix(a, b, t):
+    return tuple(round(a[i] + (b[i] - a[i]) * t) for i in range(3)) + (255,)
+
+
+def draw_sky_and_sea(c: Canvas) -> None:
+    """Satır satır: ufkun üstü mercandan ambere geçiş, altı düz mor deniz.
+    Tuvalin tamamını doldurur (uyarlanabilir ikonda görünür alanın dışı da dolu olmalı)."""
+    horizon_px = c.y(HORIZON)
+    for row in range(c.n):
+        if row >= horizon_px:
+            color = SEA + (255,)
+        else:
+            design_y = 0.5 + (row / c.n - 0.5) / c.scale  # pikselin tasarımdaki karşılığı
+            t = min(max(design_y / HORIZON, 0.0), 1.0)
+            color = _mix(SKY_TOP, SKY_BOTTOM, t)
+        c.draw.line((0, row, c.n, row), fill=color)
+
+
+def draw_sun_and_reflection(c: Canvas, sun_color=SUN + (255,), reflection_color=REFLECTION + (255,)) -> None:
+    # Güneş: ufkun üstünde kalan yarım daire, içinden yatay boşluklar kesilmiş
+    mask = Image.new("L", (c.n, c.n), 0)
+    md = ImageDraw.Draw(mask)
+    cx, cy, r = c.x(0.5), c.y(HORIZON), c.length(SUN_R)
+    md.ellipse((cx - r, cy - r, cx + r, cy + r), fill=255)
+    md.rectangle((0, cy, c.n, c.n), fill=0)
+    for top, h in SUN_GAPS:
+        md.rectangle((0, c.y(top), c.n, c.y(top + h)), fill=0)
+    c.img.paste(Image.new("RGBA", (c.n, c.n), sun_color), (0, 0), mask)
+
+    # Yansıma: ortalanmış, gittikçe kısalan yuvarlak uçlu çizgiler
+    for width, top in REFLECTIONS:
+        c.draw.rounded_rectangle(
+            (c.x(0.5 - width / 2), c.y(top), c.x(0.5 + width / 2), c.y(top + REFLECTION_H)),
+            radius=c.length(REFLECTION_H / 2),
+            fill=reflection_color,
+        )
+
+
+def full_icon(size: int) -> Image.Image:
+    c = Canvas(size)
+    draw_sky_and_sea(c)
+    draw_sun_and_reflection(c)
+    return c.result()
+
+
+def rounded(img: Image.Image, radius_ratio: float = 0.23) -> Image.Image:
+    """Köşeleri yuvarlatılmış kopya (açılış ekranı ve önizleme için)."""
+    mask = Image.new("L", img.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (0, 0, img.width - 1, img.height - 1), radius=int(img.width * radius_ratio), fill=255
+    )
+    out = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    out.paste(img, (0, 0), mask)
+    return out
+
+
+def build_all(out_dir: Path) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # Ana ikon: tam dolu yeşil kare (köşeleri telefon kendisi yuvarlar)
-    draw_mark(1024, ICON_SCALE, GREEN, CREAM, GREEN, SUN, variant).save(out_dir / "icon.png")
+    # Ana ikon: kare, kenardan kenara (köşeleri telefon kendisi yuvarlar)
+    full_icon(SIZE).save(out_dir / "icon.png")
 
-    # Android uyarlanabilir ikon: telefon kenarları keser; çizim ortadaki güvenli alanda kalmalı
-    draw_mark(1024, ADAPTIVE_SCALE, CLEAR, CREAM, GREEN, SUN, variant).save(out_dir / "android-icon-foreground.png")
-    Image.new("RGBA", (1024, 1024), GREEN).save(out_dir / "android-icon-background.png")
-    # Tek renk (Android 13+ tema ikonları): şekil beyaz, pencere şeffaf; rengi sistem verir
-    draw_mark(1024, ADAPTIVE_SCALE, CLEAR, WHITE, CLEAR, WHITE, variant).save(out_dir / "android-icon-monochrome.png")
+    # Android uyarlanabilir ikon: arka plan (gökyüzü + deniz) ve ön plan (güneş + yansıma)
+    # aynı ölçekle çizilir ki ufuk çizgisi iki katmanda da aynı yerde olsun
+    bg = Canvas(SIZE, ADAPTIVE_SCALE)
+    draw_sky_and_sea(bg)
+    bg.result().save(out_dir / "android-icon-background.png")
 
-    # Açılış ekranı: yeşil arka plan app.json'dan gelir, burada sadece işaret
-    draw_mark(1024, 1.0, CLEAR, CREAM, GREEN, SUN, variant).save(out_dir / "splash-icon.png")
+    fg = Canvas(SIZE, ADAPTIVE_SCALE)
+    draw_sun_and_reflection(fg)
+    fg.result().save(out_dir / "android-icon-foreground.png")
 
-    draw_mark(48, ICON_SCALE, GREEN, CREAM, GREEN, SUN, variant).save(out_dir / "favicon.png")
+    # Tek renk (Android 13+ tema ikonları): şekil beyaz, rengi sistem verir
+    mono = Canvas(SIZE, ADAPTIVE_SCALE)
+    draw_sun_and_reflection(mono, (255, 255, 255, 255), (255, 255, 255, 255))
+    mono.result().save(out_dir / "android-icon-monochrome.png")
+
+    # Açılış ekranı: krem zemin (app.json) üzerinde yuvarlak köşeli ikon
+    rounded(full_icon(SIZE)).save(out_dir / "splash-icon.png")
+
+    full_icon(48).save(out_dir / "favicon.png")
 
 
 def build_preview(path: Path) -> None:
-    """İki varyantı büyük ve telefon ekranındaki gerçek boyutlarda yan yana gösterir."""
-    sizes = [256, 96, 48]
-    pad = 24
-    width = pad + sum(s + pad for s in sizes)
-    sheet = Image.new("RGBA", (width, 2 * (256 + pad) + pad), (230, 230, 230, 255))
-    for row, variant in enumerate("AB"):
-        x = pad
-        for s in sizes:
-            icon = draw_mark(s, ICON_SCALE, GREEN, CREAM, GREEN, SUN, variant)
-            # telefondaki gibi yuvarlak maske
-            mask = Image.new("L", (s, s), 0)
-            ImageDraw.Draw(mask).ellipse((0, 0, s - 1, s - 1), fill=255)
-            sheet.paste(icon, (x, pad + row * (256 + pad)), mask)
-            x += s + pad
+    sizes, pad = (256, 96, 48), 24
+    sheet = Image.new("RGBA", (pad + sum(s + pad for s in sizes), 256 + 2 * pad), (240, 240, 240, 255))
+    x = pad
+    for s in sizes:
+        sheet.alpha_composite(rounded(full_icon(s)), (x, pad))
+        x += s + pad
     sheet.save(path)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--variant", choices=["A", "B"], default="B")
     parser.add_argument("--preview", type=Path)
     parser.add_argument(
         "--out", type=Path,
@@ -139,5 +162,5 @@ if __name__ == "__main__":
         build_preview(args.preview)
         print(f"Önizleme: {args.preview}")
     else:
-        build_all(args.out, args.variant)
+        build_all(args.out)
         print(f"İkonlar yazıldı: {args.out}")
