@@ -104,8 +104,13 @@ export default function RecommendationsScreen() {
             {data.weather.condition_tr}, {Math.round(data.weather.temperature_c)}°C
           </Text>
         )}
-        {location.status === 'ready' && location.message && (
-          <Text style={styles.notice}>{location.message}</Text>
+        {location.status === 'ready' && location.issue && (
+          <View style={styles.issue}>
+            <Text style={styles.notice}>{location.issue.message}</Text>
+            <Pressable onPress={location.issue.action} hitSlop={8}>
+              <Text style={styles.issueAction}>{location.issue.actionLabel}</Text>
+            </Pressable>
+          </View>
         )}
       </View>
 
@@ -190,7 +195,9 @@ const styles = StyleSheet.create({
   counter: { fontSize: 15, color: colors.textMuted },
   headerLink: { fontSize: 17, color: colors.primaryStrong, fontWeight: '600' },
   muted: { fontSize: 15, color: colors.textMuted, textAlign: 'center' },
-  notice: { fontSize: 13, color: colors.textMuted },
+  notice: { fontSize: 13, color: colors.textMuted, flexShrink: 1 },
+  issue: { flexDirection: 'row', alignItems: 'center', gap: 12, justifyContent: 'space-between' },
+  issueAction: { fontSize: 14, fontWeight: '600', color: colors.primaryStrong },
   error: { fontSize: 16, color: colors.danger, textAlign: 'center' },
   endTitle: { fontSize: 24, fontWeight: '700', color: colors.text },
 });
