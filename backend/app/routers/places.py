@@ -5,7 +5,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from app.database import get_session
-from app.models import Place, PlaceCategory, PlaceCreate, PlacePublic, PlaceUpdate
+from app.models import (
+    Place,
+    PlaceCategory,
+    PlaceCreate,
+    PlacePublic,
+    PlaceUpdate,
+    check_osm_pair,
+)
 from app.security import require_admin
 
 router = APIRouter(prefix="/places", tags=["Yerler"])
@@ -26,11 +33,11 @@ def _save(session: Session, place: Place) -> Place:
     try:
         session.commit()
     except IntegrityError:
-        # osm_id unique olduğu için aynı OSM kaydı ikinci kez eklenemez
+        # (osm_type, osm_id) çifti unique olduğu için aynı OSM kaydı ikinci kez eklenemez
         session.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"Bu osm_id ile kayıtlı bir yer zaten var (osm_id={place.osm_id})",
+            detail=f"Bu OSM kaydı zaten ekli ({place.osm_type.value}/{place.osm_id})",
         )
     session.refresh(place)
     return place
@@ -75,7 +82,14 @@ def create_place(data: PlaceCreate, session: SessionDep):
 def update_place(place_id: int, data: PlaceUpdate, session: SessionDep):
     place = _get_or_404(session, place_id)
     # exclude_unset: sadece istekte gerçekten gönderilen alanları değiştir
-    place.sqlmodel_update(data.model_dump(exclude_unset=True))
+    changes = data.model_dump(exclude_unset=True)
+    try:
+        check_osm_pair(
+            changes.get("osm_type", place.osm_type), changes.get("osm_id", place.osm_id)
+        )
+    except ValueError as err:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(err))
+    place.sqlmodel_update(changes)
     return _save(session, place)
 
 

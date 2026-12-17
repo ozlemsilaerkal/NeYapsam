@@ -13,7 +13,7 @@ from enum import Enum
 from typing import Optional
 
 from pydantic import field_validator, model_validator
-from sqlalchemy import DateTime
+from sqlalchemy import DateTime, UniqueConstraint
 from sqlalchemy.types import TypeDecorator
 from sqlmodel import Field, SQLModel
 
@@ -93,6 +93,18 @@ class PlaceSource(str, Enum):
     osm = "osm"          # OpenStreetMap'ten gelen
 
 
+class OsmType(str, Enum):
+    # OSM'de her türün numaraları ayrıdır: node/123 ile way/123 farklı yerler olabilir
+    node = "node"
+    way = "way"
+    relation = "relation"
+
+
+def check_osm_pair(osm_type, osm_id) -> None:
+    if (osm_type is None) != (osm_id is None):
+        raise ValueError("osm_type ve osm_id birlikte verilmeli (ya ikisi de ya hiçbiri)")
+
+
 # ---------- Yerler ----------
 
 
@@ -106,11 +118,20 @@ class PlaceBase(SQLModel):
     price_level: PriceLevel = PriceLevel.free
     energy_level: EnergyLevel = EnergyLevel.low
     source: PlaceSource = PlaceSource.curated
-    osm_id: Optional[int] = Field(default=None, unique=True)
+    osm_type: Optional[OsmType] = None
+    osm_id: Optional[int] = None
     image_url: Optional[str] = Field(default=None, max_length=500)
+
+    @model_validator(mode="after")
+    def osm_pair(self):
+        check_osm_pair(self.osm_type, self.osm_id)
+        return self
 
 
 class Place(PlaceBase, table=True):
+    # Aynı OSM kaydı (tür + numara) iki kez eklenemez
+    __table_args__ = (UniqueConstraint("osm_type", "osm_id", name="uq_place_osm"),)
+
     id: Optional[int] = Field(default=None, primary_key=True)
     created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
 
@@ -134,6 +155,7 @@ class PlaceUpdate(SQLModel):
     price_level: Optional[PriceLevel] = None
     energy_level: Optional[EnergyLevel] = None
     source: Optional[PlaceSource] = None
+    osm_type: Optional[OsmType] = None
     osm_id: Optional[int] = None
     image_url: Optional[str] = Field(default=None, max_length=500)
 
