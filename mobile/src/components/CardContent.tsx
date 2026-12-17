@@ -38,7 +38,9 @@ export function CardContent({ item }: { item: RecommendationItem }) {
       </View>
 
       <View style={styles.meta}>
-        <Text style={styles.metaText}>📍 {formatDistance(item.distance_km)}</Text>
+        {item.distance_km != null && (
+          <Text style={styles.metaText}>📍 {formatDistance(item.distance_km)}</Text>
+        )}
         <Text style={styles.metaText}>{item.is_outdoor ? '🌤️ Açık hava' : '🏠 Kapalı mekan'}</Text>
         <Text style={styles.metaText}>{formatPrice(item)}</Text>
       </View>

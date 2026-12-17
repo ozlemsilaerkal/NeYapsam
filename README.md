@@ -25,16 +25,21 @@ Dosyaları docs/ klasörüne koyduktan sonra bu yorumu kaldır:
   - Etkinliklerde, etkinliğin başlayacağı saatteki hava tahmini kullanılır.
 - **Kart destesi:** Akıcı kaydırma animasyonu. Butonlarla da kullanılabilir.
 - **Detay ekranı:** Harita, mesafe, fiyat, anlık hava, gün batımına canlı geri sayım ve Google Maps yol tarifi.
-- **Hesap gerekmez:** Tercihler ve beğeniler telefonda saklanır.
-- **Admin API'si:** Etkinlikleri ve küratörlü yerleri eklemek, güncellemek ve silmek için gizli anahtarla korunan uç noktalar.
+- **Hesaplar:** E-posta ve şifreyle kayıt. İki tür kullanıcı var: keşfetmek isteyenler ve etkinlik düzenleyenler. Beğeniler hesapta saklanır, telefon değişse de kaybolmaz.
+- **Organizatör etkinlikleri:** Organizatörler etkinlik ve afiş ekler; admin onaylayınca yayına girer.
+- **Güvenlik:**
+  - Şifreler Argon2id ile özetlenir. Giriş anahtarı (JWT) telefonda şifreli depoda (SecureStore) tutulur.
+  - Giriş denemeleri sınırlıdır. "Tüm cihazlardan çıkış" yapılabilir.
+  - Yüklenen resimler yeniden kodlanır ve konum bilgisi (EXIF) silinir.
+- **Admin API'si:** Etkinlikleri ve küratörlü yerleri eklemek, güncellemek, silmek ve organizatör etkinliklerini onaylamak için gizli anahtarla korunan uç noktalar.
 
 ## Mimari
 
 ```mermaid
 flowchart LR
     subgraph Phone["📱 Mobil uygulama (Expo, React Native, TypeScript)"]
-        UI["Onboarding · Mod seçimi<br/>Kart destesi · Detay · Beğenilenler"]
-        Store[("AsyncStorage<br/>tercihler, beğeniler")]
+        UI["Giriş · Onboarding · Mod seçimi<br/>Kart destesi · Detay · Beğenilenler"]
+        Store[("AsyncStorage: tercihler<br/>SecureStore: oturum")]
         GPS["expo-location"]
     end
 
@@ -42,7 +47,8 @@ flowchart LR
         Rec["GET /recommendations"]
         Score["Skor modülü<br/>scoring.py"]
         Weather["Hava servisi<br/>15 dk önbellek"]
-        Admin["/places · /events<br/>X-Admin-Key"]
+        Admin["/places · /events · /admin<br/>X-Admin-Key"]
+        Auth["/auth · /me/likes · /organizer<br/>JWT"]
         DB[("SQLite")]
         Scripts["İçe aktarma betikleri<br/>seed_curated · import_osm · fetch_photos"]
     end
@@ -58,6 +64,8 @@ flowchart LR
     Rec --> DB
     Weather --> OpenMeteo
     Admin --> DB
+    UI -- "giriş, beğeniler" --> Auth
+    Auth --> DB
     Scripts --> DB
     Scripts --> Overpass
 ```
@@ -121,7 +129,7 @@ python -m venv .venv
 .venv\Scripts\Activate.ps1          # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 
-copy .env.example .env               # ADMIN_KEY değerini doldur
+copy .env.example .env               # ADMIN_KEY ve JWT_SECRET değerlerini doldur
 python -m scripts.seed_curated       # küratörlü Muğla yerleri
 python -m scripts.import_osm         # OpenStreetMap'ten kafe, park, müze...
 python -m scripts.fetch_photos       # Wikimedia Commons'tan yer fotoğrafları
@@ -162,6 +170,13 @@ Terminalde çıkan QR kodu telefondaki Expo Go uygulamasıyla okut. Telefonla bi
 | GET | `/places`, `/places/{id}` | Yerler (kategori filtresi, sayfalama) |
 | GET | `/events`, `/events/{id}` | Bitmemiş etkinlikler |
 | POST / PATCH / DELETE | `/places`, `/events` | Ekle, güncelle, sil. `X-Admin-Key` gerekir |
+| POST | `/auth/register`, `/auth/login` | Kayıt ve giriş; JWT döner |
+| GET / DELETE | `/auth/me` | Hesap bilgisi / hesabı sil (şifre onayıyla) |
+| POST | `/auth/logout-all` | Tüm cihazlardaki oturumları kapat |
+| GET / PUT / DELETE | `/me/likes`, `/me/likes/{place\|event}/{id}` | Beğeniler |
+| GET / POST / PATCH / DELETE | `/organizer/events` | Organizatörün kendi etkinlikleri (onaya düşer) |
+| POST | `/organizer/events/{id}/image` | Afiş yükle (JPEG/PNG/WEBP, en fazla 5 MB) |
+| GET / POST | `/admin/events`, `/admin/events/{id}/approve\|reject` | Onay bekleyen etkinlikler. `X-Admin-Key` gerekir |
 | GET | `/health` | Sunucu ayakta mı? |
 
 ## Proje yapısı
@@ -171,7 +186,7 @@ backend/
   app/
     main.py               FastAPI uygulaması, hata biçimi
     models.py             Tablolar ve Create/Update/Public şemaları
-    routers/              places, events, weather, recommendations
+    routers/              places, events, weather, recommendations, auth, likes, organizer, admin
     services/weather.py   Open-Meteo istemcisi ve önbellek
     recommendation/       scoring.py (skor formülü), geo.py (Haversine)
     security.py           X-Admin-Key kontrolü
@@ -180,7 +195,7 @@ backend/
 mobile/
   src/app/                Ekranlar (expo-router: her dosya bir ekran)
   src/components/         SwipeCard, CardContent, Chip...
-  src/lib/                API istemcisi, konum, tercihler, beğeniler
+  src/lib/                API istemcisi, oturum, konum, tercihler, beğeniler
 tools/
   make_icons.py           Uygulama ikonlarını koddan üretir (Pillow)
 ```

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/constants/colors';
 import { categoryLabel } from '@/lib/categories';
@@ -8,11 +8,27 @@ import { itemKey } from '@/lib/itemCache';
 import { useLikes } from '@/lib/likes';
 
 export default function LikedScreen() {
-  const { liked, unlike } = useLikes();
+  const { liked, unlike, loading, error, reload } = useLikes();
+
+  if (loading && liked.length === 0) {
+    return (
+      <View style={styles.empty}>
+        <ActivityIndicator color={colors.primary} />
+      </View>
+    );
+  }
 
   return (
     <FlatList
       data={liked}
+      ListHeaderComponent={
+        error ? (
+          <Pressable onPress={reload} style={styles.errorBox} accessibilityRole="button">
+            <Text style={styles.errorText}>{error}</Text>
+            <Text style={styles.errorAction}>Tekrar dene</Text>
+          </Pressable>
+        ) : undefined
+      }
       keyExtractor={(entry) => itemKey(entry.item)}
       contentContainerStyle={styles.list}
       ListEmptyComponent={
@@ -33,7 +49,9 @@ export default function LikedScreen() {
               <Text style={styles.muted}>
                 {item.kind === 'event' && item.starts_at
                   ? formatEventTime(item.starts_at)
-                  : `${formatDistance(item.distance_km)} uzaktaydı`}
+                  : item.distance_km != null
+                    ? `${formatDistance(item.distance_km)} uzaktaydı`
+                    : (item.venue_name ?? 'Haritada görmek için dokun')}
               </Text>
             </View>
             <Pressable onPress={() => unlike(key)} hitSlop={12} accessibilityLabel="Beğenilerden çıkar">
@@ -64,5 +82,8 @@ const styles = StyleSheet.create({
   category: { fontSize: 13, color: colors.textMuted },
   title: { fontSize: 17, fontWeight: '600', color: colors.text },
   muted: { fontSize: 14, color: colors.textMuted, textAlign: 'left' },
+  errorBox: { backgroundColor: colors.primarySoft, borderRadius: 12, padding: 12, gap: 4 },
+  errorText: { fontSize: 14, color: colors.text },
+  errorAction: { fontSize: 14, fontWeight: '600', color: colors.primaryStrong },
   remove: { fontSize: 20, color: colors.textMuted, paddingHorizontal: 4 },
 });

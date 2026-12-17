@@ -34,7 +34,8 @@
         {
           "locationWhenInUsePermission": "Yakınındaki yerleri ve etkinlikleri önerebilmek için konumunu kullanıyoruz."
         }
-      ]
+      ],
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true,

@@ -126,7 +126,8 @@ def logout_all(user: CurrentUser, session: SessionDep):
 def delete_account(data: PasswordConfirm, user: CurrentUser, session: SessionDep):
     # Token çalınmış olsa bile hesabın silinememesi için şifre tekrar istenir
     if not verify_password(data.password, user.password_hash):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Şifre hatalı.")
+        # 401 değil 403: oturum geçerli, sadece şifre yanlış (uygulama 401 görünce çıkış yaptırır)
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Şifre hatalı.")
     # Etkinlik kayıtları ve beğeniler veritabanında otomatik silinir (ON DELETE CASCADE);
     # yüklenen fotoğraf dosyalarını ise diskten biz silmeliyiz
     for event in session.exec(select(Event).where(Event.organizer_id == user.id)).all():

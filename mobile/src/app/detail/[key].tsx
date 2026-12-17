@@ -63,13 +63,17 @@ export default function DetailScreen() {
         <Text style={styles.title}>{item.title}</Text>
         {item.description ? <Text style={styles.description}>{item.description}</Text> : null}
 
-        <View style={styles.reasonBox}>
-          <Text style={styles.reasonLabel}>Neden bu?</Text>
-          <Text style={styles.reason}>{item.reason}</Text>
-        </View>
+        {item.reason ? (
+          <View style={styles.reasonBox}>
+            <Text style={styles.reasonLabel}>Neden bu?</Text>
+            <Text style={styles.reason}>{item.reason}</Text>
+          </View>
+        ) : null}
 
         <View style={styles.facts}>
-          <Fact label="Mesafe" value={`📍 ${formatDistance(item.distance_km)}`} />
+          {item.distance_km != null && (
+            <Fact label="Mesafe" value={`📍 ${formatDistance(item.distance_km)}`} />
+          )}
           <Fact label="Fiyat" value={formatPrice(item)} />
           <Fact label="Mekan" value={item.is_outdoor ? '🌤️ Açık hava' : '🏠 Kapalı'} />
           {item.kind === 'event' && item.starts_at && (

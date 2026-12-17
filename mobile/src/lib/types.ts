@@ -29,12 +29,13 @@ export interface RecommendationItem {
   category: Category;
   latitude: number;
   longitude: number;
-  distance_km: number;
+  /** Beğenilerden açılan kartlarda (sunucudan) mesafe bilinmez: null */
+  distance_km: number | null;
   is_outdoor: boolean;
   price_level: Budget;
   energy_level: Energy;
   score: number;
-  reason: string;
+  reason: string; // beğenilerden gelen kartlarda boş olabilir
   score_breakdown: Record<string, number>;
   venue_name: string | null;
   starts_at: string | null; // ISO tarih metni
@@ -42,9 +43,61 @@ export interface RecommendationItem {
   price_tl: number | null;
   description: string | null;
   image_url: string | null;
+  image_attribution?: string | null;
 }
 
 export interface RecommendationResponse {
   weather: WeatherSummary | null;
   items: RecommendationItem[];
+}
+
+// ---------- Hesap ----------
+
+export type UserRole = 'seeker' | 'organizer';
+
+export interface User {
+  id: number;
+  email: string;
+  display_name: string;
+  role: UserRole;
+  created_at: string;
+}
+
+// ---------- Sunucudaki beğeniler (backend/app/routers/likes.py) ----------
+
+export interface ServerPlace {
+  id: number;
+  name: string;
+  description: string | null;
+  category: PlaceCategory;
+  latitude: number;
+  longitude: number;
+  is_outdoor: boolean;
+  price_level: Budget;
+  energy_level: Energy;
+  image_url: string | null;
+  image_attribution: string | null;
+}
+
+export interface ServerEvent {
+  id: number;
+  title: string;
+  description: string | null;
+  category: EventCategory;
+  venue_name: string;
+  latitude: number;
+  longitude: number;
+  starts_at: string;
+  ends_at: string | null;
+  price_tl: number | null;
+  is_outdoor: boolean;
+  energy_level: Energy;
+  image_url: string | null;
+}
+
+export interface ServerLikedItem {
+  kind: 'place' | 'event';
+  liked_at: string;
+  place: ServerPlace | null;
+  event: ServerEvent | null;
 }

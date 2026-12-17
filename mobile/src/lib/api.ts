@@ -1,4 +1,11 @@
-import type { Category, Mood, RecommendationResponse } from './types';
+import type {
+  Category,
+  Mood,
+  RecommendationResponse,
+  ServerLikedItem,
+  User,
+  UserRole,
+} from './types';
 
 // EXPO_PUBLIC_ ile başlayan ortam değişkenleri derleme sırasında koda gömülür (mobile/.env).
 // Telefon "localhost" ile bilgisayarına ulaşamaz; bilgisayarın ağdaki IP adresi gerekir.
@@ -6,30 +13,86 @@ export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000
 
 const TIMEOUT_MS = 10_000;
 
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  /** HTTP durum kodu; sunucuya hiç ulaşılamadıysa 0 */
+  status: number;
+  /** Form alanına özel hata mesajları (sunucunun 422 yanıtından): { email: "..." } */
+  fieldErrors: Record<string, string>;
 
-async function getJson<T>(path: string, params: Record<string, string>): Promise<T> {
-  const url = `${API_URL}${path}?${new URLSearchParams(params).toString()}`;
+  constructor(message: string, status = 0, fieldErrors: Record<string, string> = {}) {
+    super(message);
+    this.status = status;
+    this.fieldErrors = fieldErrors;
+  }
+}
+
+// ---------- Oturum (token) ----------
+// Token'ı AuthProvider yönetir; burada sadece isteklere eklemek için tutuyoruz.
+let authToken: string | null = null;
+let onUnauthorized: (() => void) | null = null;
+
+export function setAuthToken(token: string | null) {
+  authToken = token;
+}
+
+/** Sunucu "oturumun geçersiz" (401) derse çağrılacak fonksiyon: kullanıcıyı çıkış yaptırır. */
+export function setUnauthorizedHandler(handler: (() => void) | null) {
+  onUnauthorized = handler;
+}
+
+interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  params?: Record<string, string>;
+  body?: unknown;
+  /** false: token gönderme (giriş/kayıt gibi) */
+  auth?: boolean;
+}
+
+async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { method = 'GET', params, body, auth = true } = options;
+  const query = params ? `?${new URLSearchParams(params).toString()}` : '';
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const sentToken = auth ? authToken : null;
+  if (sentToken) headers.Authorization = `Bearer ${sentToken}`;
 
   // fetch'in kendi zaman aşımı yok; AbortController ile 10 sn sonra isteği iptal ediyoruz
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  let response: Response;
   try {
-    const response = await fetch(url, { signal: controller.signal });
-    if (!response.ok) {
-      const body = await response.json().catch(() => null);
-      throw new ApiError(body?.detail ?? `Sunucu hatası (${response.status})`);
-    }
-    return (await response.json()) as T;
-  } catch (err) {
-    if (err instanceof ApiError) throw err;
+    response = await fetch(`${API_URL}${path}${query}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+    });
+  } catch {
     throw new ApiError(
       `Sunucuya ulaşılamadı (${API_URL}). Backend açık mı, telefon ve bilgisayar aynı Wi-Fi'da mı?`,
     );
   } finally {
     clearTimeout(timer);
   }
+
+  if (response.status === 204) return undefined as T;
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    // Token'la gittik ve reddedildiyse oturum bitmiş demektir
+    if (response.status === 401 && sentToken && onUnauthorized) onUnauthorized();
+    const fieldErrors: Record<string, string> = {};
+    for (const e of data?.errors ?? []) {
+      if (e?.field && !fieldErrors[e.field]) fieldErrors[e.field] = e.message;
+    }
+    const message =
+      typeof data?.detail === 'string' ? data.detail : `Sunucu hatası (${response.status})`;
+    throw new ApiError(message, response.status, fieldErrors);
+  }
+  return data as T;
 }
+
+// ---------- Öneriler ----------
 
 export function fetchRecommendations(args: {
   lat: number;
@@ -37,12 +100,52 @@ export function fetchRecommendations(args: {
   mood: Mood;
   likes: Category[];
 }): Promise<RecommendationResponse> {
-  return getJson<RecommendationResponse>('/recommendations', {
-    lat: String(args.lat),
-    lon: String(args.lon),
-    energy: args.mood.energy,
-    budget: args.mood.budget,
-    group: String(args.mood.group),
-    likes: args.likes.join(','),
+  return request<RecommendationResponse>('/recommendations', {
+    params: {
+      lat: String(args.lat),
+      lon: String(args.lon),
+      energy: args.mood.energy,
+      budget: args.mood.budget,
+      group: String(args.mood.group),
+      likes: args.likes.join(','),
+    },
   });
 }
+
+// ---------- Hesap ----------
+
+export interface TokenResponse {
+  access_token: string;
+  token_type: string;
+  user: User;
+}
+
+export function login(email: string, password: string) {
+  return request<TokenResponse>('/auth/login', {
+    method: 'POST',
+    body: { email, password },
+    auth: false,
+  });
+}
+
+export function register(args: {
+  email: string;
+  password: string;
+  display_name: string;
+  role: UserRole;
+}) {
+  return request<TokenResponse>('/auth/register', { method: 'POST', body: args, auth: false });
+}
+
+export const fetchMe = () => request<User>('/auth/me');
+export const logoutAllDevices = () => request<void>('/auth/logout-all', { method: 'POST' });
+export const deleteAccount = (password: string) =>
+  request<void>('/auth/me', { method: 'DELETE', body: { password } });
+
+// ---------- Beğeniler ----------
+
+export const fetchLikes = () => request<ServerLikedItem[]>('/me/likes');
+export const putLike = (kind: 'place' | 'event', id: number) =>
+  request<void>(`/me/likes/${kind}/${id}`, { method: 'PUT' });
+export const deleteLike = (kind: 'place' | 'event', id: number) =>
+  request<void>(`/me/likes/${kind}/${id}`, { method: 'DELETE' });

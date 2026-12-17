@@ -107,7 +107,7 @@ def test_logout_all_invalidates_old_tokens(client):
 def test_delete_account_requires_password(client, session):
     _, headers = register_user(client, password="gizli1234")
     wrong = client.request("DELETE", "/auth/me", json={"password": "yanlis123"}, headers=headers)
-    assert wrong.status_code == 401
+    assert wrong.status_code == 403
     ok = client.request("DELETE", "/auth/me", json={"password": "gizli1234"}, headers=headers)
     assert ok.status_code == 204
     assert session.exec(select(User)).first() is None
