@@ -103,6 +103,18 @@ X-Admin-Key: {{adminKey}}
 GET {{baseUrl}}/weather?lat=37.2153&lon=28.3636
 
 ############################################################
+# ÖNERİLER
+# energy: low|medium|high   budget: free|cheap|moderate|expensive   group: true|false
+# likes: virgülle ayrılmış kategoriler (yer ve etkinlik kategorileri)
+############################################################
+
+### Doğa ve tarih seven, enerjisi yüksek, bütçesi sıfır
+GET {{baseUrl}}/recommendations?lat=37.2153&lon=28.3636&energy=high&budget=free&likes=nature,history
+
+### Kafe seven, yorgun, arkadaşlarıyla, en fazla 5 km
+GET {{baseUrl}}/recommendations?lat=37.2153&lon=28.3636&energy=low&group=true&likes=cafe,quiz_night&max_distance_km=5&limit=10
+
+############################################################
 # HATA DURUMLARI (bunların hata vermesi BEKLENİYOR)
 ############################################################
 

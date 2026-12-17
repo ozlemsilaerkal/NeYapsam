@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 
 from app import models  # noqa: F401  (tabloların tanınması için import ediliyor)
 from app.database import create_db_and_tables
-from app.routers import events, places, weather
+from app.routers import events, places, recommendations, weather
 
 
 @asynccontextmanager
@@ -19,6 +19,7 @@ app = FastAPI(title="NeYapsam API", lifespan=lifespan)
 app.include_router(places.router)
 app.include_router(events.router)
 app.include_router(weather.router)
+app.include_router(recommendations.router)
 
 
 @app.exception_handler(RequestValidationError)
