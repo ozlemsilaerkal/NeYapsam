@@ -95,6 +95,14 @@ DELETE {{baseUrl}}/events/{{createEvent.response.body.id}}
 X-Admin-Key: {{adminKey}}
 
 ############################################################
+# HAVA DURUMU
+# İlk istek Open-Meteo'ya gider, 15 dk içindeki tekrarlar önbellekten gelir (çok daha hızlı).
+############################################################
+
+### Muğla merkezi
+GET {{baseUrl}}/weather?lat=37.2153&lon=28.3636
+
+############################################################
 # HATA DURUMLARI (bunların hata vermesi BEKLENİYOR)
 ############################################################
 
