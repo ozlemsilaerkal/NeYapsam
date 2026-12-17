@@ -1,12 +1,58 @@
-from datetime import datetime, timezone
+"""Veritabanı tabloları ve API şemaları.
+
+Her kaynak için birkaç sınıf var:
+  XBase    -> ortak alanlar ve doğrulama kuralları (tablo değil)
+  X        -> veritabanı tablosu (table=True)
+  XCreate  -> POST ile gelen veri
+  XUpdate  -> PATCH ile gelen veri (tüm alanlar isteğe bağlı)
+  XPublic  -> API'nin döndürdüğü veri (id ve created_at dahil)
+"""
+
+from datetime import datetime, timedelta, timezone
 from enum import Enum
 from typing import Optional
 
+from pydantic import field_validator, model_validator
+from sqlalchemy import DateTime
+from sqlalchemy.types import TypeDecorator
 from sqlmodel import Field, SQLModel
+
+# Türkiye 2016'dan beri yıl boyu UTC+3 kullanıyor (yaz saati yok)
+TURKEY_TZ = timezone(timedelta(hours=3), name="TRT")
 
 
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
+
+
+class UTCDateTime(TypeDecorator):
+    """SQLite saat dilimi saklayamaz. Biz de her zamanı UTC'ye çevirip saklıyoruz,
+    okurken tekrar 'bu UTC' etiketini ekliyoruz. Böylece karşılaştırmalar hep doğru olur."""
+
+    impl = DateTime
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):  # Python -> veritabanı
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=TURKEY_TZ)
+        return value.astimezone(timezone.utc).replace(tzinfo=None)
+
+    def process_result_value(self, value, dialect):  # veritabanı -> Python
+        if value is None:
+            return None
+        return value.replace(tzinfo=timezone.utc)
+
+
+def _reject_explicit_nulls(model: SQLModel, required: set[str]) -> None:
+    """PATCH'te {"name": null} gibi zorunlu bir alanı boşaltma girişimini engeller."""
+    for field in model.model_fields_set & required:
+        if getattr(model, field) is None:
+            raise ValueError(f"'{field}' alanı boş (null) olamaz")
+
+
+# ---------- Enum'lar ----------
 
 
 class PlaceCategory(str, Enum):
@@ -47,35 +93,136 @@ class PlaceSource(str, Enum):
     osm = "osm"          # OpenStreetMap'ten gelen
 
 
-class Place(SQLModel, table=True):
-    id: Optional[int] = Field(default=None, primary_key=True)
-    name: str
-    description: Optional[str] = None
+# ---------- Yerler ----------
+
+
+class PlaceBase(SQLModel):
+    name: str = Field(min_length=1, max_length=200)
+    description: Optional[str] = Field(default=None, max_length=2000)
     category: PlaceCategory
-    latitude: float
-    longitude: float
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
     is_outdoor: bool = False
     price_level: PriceLevel = PriceLevel.free
     energy_level: EnergyLevel = EnergyLevel.low
     source: PlaceSource = PlaceSource.curated
     osm_id: Optional[int] = Field(default=None, unique=True)
-    image_url: Optional[str] = None
-    created_at: datetime = Field(default_factory=utcnow)
+    image_url: Optional[str] = Field(default=None, max_length=500)
 
 
-class Event(SQLModel, table=True):
+class Place(PlaceBase, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
-    title: str
-    description: Optional[str] = None
+    created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
+
+
+class PlaceCreate(PlaceBase):
+    pass
+
+
+class PlacePublic(PlaceBase):
+    id: int
+    created_at: datetime
+
+
+class PlaceUpdate(SQLModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    description: Optional[str] = Field(default=None, max_length=2000)
+    category: Optional[PlaceCategory] = None
+    latitude: Optional[float] = Field(default=None, ge=-90, le=90)
+    longitude: Optional[float] = Field(default=None, ge=-180, le=180)
+    is_outdoor: Optional[bool] = None
+    price_level: Optional[PriceLevel] = None
+    energy_level: Optional[EnergyLevel] = None
+    source: Optional[PlaceSource] = None
+    osm_id: Optional[int] = None
+    image_url: Optional[str] = Field(default=None, max_length=500)
+
+    @model_validator(mode="after")
+    def no_null_required(self):
+        _reject_explicit_nulls(
+            self,
+            {"name", "category", "latitude", "longitude", "is_outdoor",
+             "price_level", "energy_level", "source"},
+        )
+        return self
+
+
+# ---------- Etkinlikler ----------
+
+
+def _assume_turkey_time(value: Optional[datetime]) -> Optional[datetime]:
+    """Saat dilimi yazılmamış zamanları ("2026-12-20T19:00") Türkiye saati kabul eder."""
+    if value is not None and value.tzinfo is None:
+        return value.replace(tzinfo=TURKEY_TZ)
+    return value
+
+
+class EventBase(SQLModel):
+    title: str = Field(min_length=1, max_length=200)
+    description: Optional[str] = Field(default=None, max_length=2000)
     category: EventCategory
-    venue_name: str
-    latitude: float
-    longitude: float
-    starts_at: datetime
-    ends_at: Optional[datetime] = None
-    price_tl: Optional[int] = None  # None = ücretsiz
+    venue_name: str = Field(min_length=1, max_length=200)
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    starts_at: datetime = Field(sa_type=UTCDateTime)
+    ends_at: Optional[datetime] = Field(default=None, sa_type=UTCDateTime)
+    price_tl: Optional[int] = Field(default=None, ge=0)  # None = ücretsiz
     is_outdoor: bool = False
     energy_level: EnergyLevel = EnergyLevel.low
-    source_url: Optional[str] = None  # örn. Instagram paylaşımının linki
-    image_url: Optional[str] = None
-    created_at: datetime = Field(default_factory=utcnow)
+    source_url: Optional[str] = Field(default=None, max_length=500)  # örn. Instagram paylaşımının linki
+    image_url: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator("starts_at", "ends_at")
+    @classmethod
+    def assume_turkey_time(cls, value):
+        return _assume_turkey_time(value)
+
+    @model_validator(mode="after")
+    def ends_after_start(self):
+        if self.ends_at is not None and self.ends_at <= self.starts_at:
+            raise ValueError("Bitiş zamanı (ends_at) başlangıçtan (starts_at) sonra olmalı")
+        return self
+
+
+class Event(EventBase, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
+
+
+class EventCreate(EventBase):
+    pass
+
+
+class EventPublic(EventBase):
+    id: int
+    created_at: datetime
+
+
+class EventUpdate(SQLModel):
+    title: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    description: Optional[str] = Field(default=None, max_length=2000)
+    category: Optional[EventCategory] = None
+    venue_name: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    latitude: Optional[float] = Field(default=None, ge=-90, le=90)
+    longitude: Optional[float] = Field(default=None, ge=-180, le=180)
+    starts_at: Optional[datetime] = None
+    ends_at: Optional[datetime] = None
+    price_tl: Optional[int] = Field(default=None, ge=0)
+    is_outdoor: Optional[bool] = None
+    energy_level: Optional[EnergyLevel] = None
+    source_url: Optional[str] = Field(default=None, max_length=500)
+    image_url: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator("starts_at", "ends_at")
+    @classmethod
+    def assume_turkey_time(cls, value):
+        return _assume_turkey_time(value)
+
+    @model_validator(mode="after")
+    def no_null_required(self):
+        _reject_explicit_nulls(
+            self,
+            {"title", "category", "venue_name", "latitude", "longitude",
+             "starts_at", "is_outdoor", "energy_level"},
+        )
+        return self

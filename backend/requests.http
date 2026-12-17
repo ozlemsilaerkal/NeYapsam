@@ -1,0 +1,137 @@
+# VS Code "REST Client" eklentisiyle çalışır (humao.rest-client).
+# Her isteğin üstünde beliren "Send Request" yazısına tıkla.
+# Admin anahtarı aynı klasördeki .env dosyasından okunur, buraya yazılmaz.
+
+@baseUrl = http://127.0.0.1:8000
+@adminKey = {{$dotenv ADMIN_KEY}}
+
+### Sunucu ayakta mı?
+GET {{baseUrl}}/health
+
+############################################################
+# YERLER
+############################################################
+
+### Yer ekle (admin)
+# @name createPlace
+POST {{baseUrl}}/places
+Content-Type: application/json
+X-Admin-Key: {{adminKey}}
+
+{
+  "name": "Test Kafe",
+  "description": "Deneme amaçlı eklenen kafe",
+  "category": "cafe",
+  "latitude": 37.2153,
+  "longitude": 28.3636,
+  "is_outdoor": false,
+  "price_level": "cheap",
+  "energy_level": "low"
+}
+
+### Yerleri listele
+GET {{baseUrl}}/places
+
+### Sadece kafeler, ilk 10 kayıt
+GET {{baseUrl}}/places?category=cafe&limit=10
+
+### Az önce eklenen yerin detayı
+GET {{baseUrl}}/places/{{createPlace.response.body.id}}
+
+### Yeri güncelle (sadece gönderilen alanlar değişir)
+PATCH {{baseUrl}}/places/{{createPlace.response.body.id}}
+Content-Type: application/json
+X-Admin-Key: {{adminKey}}
+
+{
+  "description": "Açıklama güncellendi",
+  "is_outdoor": true
+}
+
+### Yeri sil
+DELETE {{baseUrl}}/places/{{createPlace.response.body.id}}
+X-Admin-Key: {{adminKey}}
+
+############################################################
+# ETKİNLİKLER
+# Saat dilimi yazmazsan Türkiye saati (UTC+3) kabul edilir.
+############################################################
+
+### Etkinlik ekle (admin) - tarihi ileride olmalı ki listede görünsün
+# @name createEvent
+POST {{baseUrl}}/events
+Content-Type: application/json
+X-Admin-Key: {{adminKey}}
+
+{
+  "title": "Quiz Night",
+  "category": "quiz_night",
+  "venue_name": "Test Kafe",
+  "latitude": 37.2153,
+  "longitude": 28.3636,
+  "starts_at": "2027-01-15T20:00",
+  "ends_at": "2027-01-15T23:00",
+  "price_tl": 150,
+  "energy_level": "medium"
+}
+
+### Yaklaşan etkinlikleri listele
+GET {{baseUrl}}/events
+
+### Etkinlik detayı
+GET {{baseUrl}}/events/{{createEvent.response.body.id}}
+
+### Etkinliği güncelle
+PATCH {{baseUrl}}/events/{{createEvent.response.body.id}}
+Content-Type: application/json
+X-Admin-Key: {{adminKey}}
+
+{
+  "price_tl": null
+}
+
+### Etkinliği sil
+DELETE {{baseUrl}}/events/{{createEvent.response.body.id}}
+X-Admin-Key: {{adminKey}}
+
+############################################################
+# HATA DURUMLARI (bunların hata vermesi BEKLENİYOR)
+############################################################
+
+### 401: Anahtar yok
+POST {{baseUrl}}/places
+Content-Type: application/json
+
+{ "name": "X", "category": "cafe", "latitude": 37, "longitude": 28 }
+
+### 403: Anahtar yanlış
+POST {{baseUrl}}/places
+Content-Type: application/json
+X-Admin-Key: yanlis-anahtar
+
+{ "name": "X", "category": "cafe", "latitude": 37, "longitude": 28 }
+
+### 422: Geçersiz kategori, enlem aralık dışında, isim boş
+POST {{baseUrl}}/places
+Content-Type: application/json
+X-Admin-Key: {{adminKey}}
+
+{ "name": "", "category": "kafe", "latitude": 137, "longitude": 28 }
+
+### 422: Bitiş başlangıçtan önce
+POST {{baseUrl}}/events
+Content-Type: application/json
+X-Admin-Key: {{adminKey}}
+
+{
+  "title": "Hatalı",
+  "category": "music",
+  "venue_name": "X",
+  "latitude": 37,
+  "longitude": 28,
+  "starts_at": "2027-01-15T20:00",
+  "ends_at": "2027-01-15T18:00"
+}
+
+### 404: Olmayan yer
+GET {{baseUrl}}/places/999999
