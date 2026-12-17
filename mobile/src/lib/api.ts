@@ -1,6 +1,8 @@
 import type {
   Category,
+  EventInput,
   Mood,
+  OrganizerEvent,
   RecommendationResponse,
   ServerLikedItem,
   User,
@@ -46,25 +48,29 @@ interface RequestOptions {
   body?: unknown;
   /** false: token gönderme (giriş/kayıt gibi) */
   auth?: boolean;
+  /** Dosya yüklemede FormData gönderilir (JSON değil) */
+  form?: FormData;
+  timeoutMs?: number;
 }
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', params, body, auth = true } = options;
+  const { method = 'GET', params, body, auth = true, form, timeoutMs = TIMEOUT_MS } = options;
   const query = params ? `?${new URLSearchParams(params).toString()}` : '';
   const headers: Record<string, string> = { Accept: 'application/json' };
+  // FormData'da Content-Type'ı fetch kendisi koyar (içindeki "boundary" ile birlikte)
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   const sentToken = auth ? authToken : null;
   if (sentToken) headers.Authorization = `Bearer ${sentToken}`;
 
   // fetch'in kendi zaman aşımı yok; AbortController ile 10 sn sonra isteği iptal ediyoruz
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   let response: Response;
   try {
     response = await fetch(`${API_URL}${path}${query}`, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: form ?? (body !== undefined ? JSON.stringify(body) : undefined),
       signal: controller.signal,
     });
   } catch {
@@ -149,3 +155,27 @@ export const putLike = (kind: 'place' | 'event', id: number) =>
   request<void>(`/me/likes/${kind}/${id}`, { method: 'PUT' });
 export const deleteLike = (kind: 'place' | 'event', id: number) =>
   request<void>(`/me/likes/${kind}/${id}`, { method: 'DELETE' });
+
+// ---------- Organizatör ----------
+
+export const fetchMyEvents = () => request<OrganizerEvent[]>('/organizer/events');
+export const createMyEvent = (input: EventInput) =>
+  request<OrganizerEvent>('/organizer/events', { method: 'POST', body: input });
+export const updateMyEvent = (id: number, changes: Partial<EventInput>) =>
+  request<OrganizerEvent>(`/organizer/events/${id}`, { method: 'PATCH', body: changes });
+export const deleteMyEvent = (id: number) =>
+  request<void>(`/organizer/events/${id}`, { method: 'DELETE' });
+
+/** Afiş yükler. uri: telefondaki dosyanın adresi (galeriden seçilen). */
+export function uploadEventImage(id: number, image: { uri: string; mimeType?: string | null }) {
+  const form = new FormData();
+  const type = image.mimeType ?? 'image/jpeg';
+  const ext = type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg';
+  // React Native'de dosya, FormData'ya { uri, name, type } nesnesi olarak eklenir
+  form.append('file', { uri: image.uri, name: `afis.${ext}`, type } as unknown as Blob);
+  return request<OrganizerEvent>(`/organizer/events/${id}/image`, {
+    method: 'POST',
+    form,
+    timeoutMs: 60_000, // mobil veride büyük resim yüklemek uzun sürebilir
+  });
+}

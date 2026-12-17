@@ -25,11 +25,23 @@ export default function RootLayout() {
   );
 }
 
-function AccountButton() {
+function HeaderButtons() {
+  const { user } = useAuth();
   return (
-    <Pressable onPress={() => router.push('/account')} hitSlop={12} accessibilityRole="button" accessibilityLabel="Hesabım">
-      <Text style={styles.headerIcon}>👤</Text>
-    </Pressable>
+    <View style={styles.headerButtons}>
+      {user?.role === 'organizer' && (
+        <Pressable
+          onPress={() => router.push('/organizer')}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel="Etkinliklerim">
+          <Text style={styles.headerIcon}>🎤</Text>
+        </Pressable>
+      )}
+      <Pressable onPress={() => router.push('/account')} hitSlop={12} accessibilityRole="button" accessibilityLabel="Hesabım">
+        <Text style={styles.headerIcon}>👤</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -46,6 +58,7 @@ function Screens() {
   }
 
   const signedIn = state.status === 'signedIn';
+  const isOrganizer = state.status === 'signedIn' && state.user.role === 'organizer';
 
   return (
     <Stack
@@ -68,11 +81,17 @@ function Screens() {
 
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="onboarding" options={{ title: 'Neleri seversin?' }} />
-        <Stack.Screen name="mood" options={{ title: 'Bugün nasılsın?', headerRight: AccountButton }} />
+        <Stack.Screen name="mood" options={{ title: 'Bugün nasılsın?', headerRight: HeaderButtons }} />
         <Stack.Screen name="recommendations" options={{ title: 'Ne yapsam?' }} />
         <Stack.Screen name="detail/[key]" options={{ title: '' }} />
         <Stack.Screen name="liked" options={{ title: 'Beğendiklerin' }} />
         <Stack.Screen name="account" options={{ title: 'Hesabım' }} />
+      </Stack.Protected>
+
+      {/* Sadece organizatör hesapları (sunucu da ayrıca kontrol eder: 403) */}
+      <Stack.Protected guard={isOrganizer}>
+        <Stack.Screen name="organizer/index" options={{ title: 'Etkinliklerim' }} />
+        <Stack.Screen name="organizer/[id]" options={{ title: '' }} />
       </Stack.Protected>
     </Stack>
   );
@@ -80,5 +99,6 @@ function Screens() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
+  headerButtons: { flexDirection: 'row', gap: 18 },
   headerIcon: { fontSize: 22 },
 });

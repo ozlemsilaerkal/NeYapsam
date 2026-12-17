@@ -162,3 +162,18 @@ def test_deleting_organizer_account_removes_their_events_and_likes(client, sessi
     session.expire_all()
     assert session.exec(select(Event)).first() is None
     assert session.exec(select(Like)).first() is None
+
+
+def test_past_events_and_pending_limit(client, monkeypatch):
+    import app.routers.organizer as organizer_router
+
+    _, org = register_user(client, email="org@example.com", role="organizer")
+    past = (utcnow() - timedelta(hours=1)).isoformat()
+    assert client.post("/organizer/events", json=event_body(starts_at=past), headers=org).status_code == 422
+    bad_end = event_body(ends_at=utcnow().isoformat())  # başlangıçtan önce bitiyor
+    assert client.post("/organizer/events", json=bad_end, headers=org).status_code == 422
+
+    monkeypatch.setattr(organizer_router, "MAX_PENDING", 2)
+    assert client.post("/organizer/events", json=event_body(), headers=org).status_code == 201
+    assert client.post("/organizer/events", json=event_body(), headers=org).status_code == 201
+    assert client.post("/organizer/events", json=event_body(), headers=org).status_code == 429

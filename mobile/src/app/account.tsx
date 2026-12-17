@@ -51,6 +51,9 @@ export default function AccountScreen() {
           <Text style={styles.role}>{ROLE_LABEL[user.role]}</Text>
         </View>
 
+        {user.role === 'organizer' && (
+          <PrimaryButton title="🎤 Etkinliklerim" onPress={() => router.push('/organizer')} />
+        )}
         <PrimaryButton title="Tercihlerimi değiştir" variant="secondary" onPress={() => router.push('/onboarding')} />
         <PrimaryButton title="Çıkış yap" variant="secondary" onPress={signOut} />
         <View style={styles.group}>

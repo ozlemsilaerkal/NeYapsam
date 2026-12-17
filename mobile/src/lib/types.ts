@@ -101,3 +101,31 @@ export interface ServerLikedItem {
   place: ServerPlace | null;
   event: ServerEvent | null;
 }
+
+// ---------- Organizatör (backend/app/routers/organizer.py) ----------
+
+export type EventStatus = 'pending' | 'approved' | 'rejected';
+
+/** Etkinlik ekleme/güncelleme formundan sunucuya gidenler */
+export interface EventInput {
+  title: string;
+  description: string | null;
+  category: EventCategory;
+  venue_name: string;
+  latitude: number;
+  longitude: number;
+  starts_at: string; // ISO, saat dilimiyle
+  ends_at: string | null;
+  price_tl: number | null; // null = ücretsiz
+  is_outdoor: boolean;
+  energy_level: Energy;
+  source_url: string | null;
+}
+
+export interface OrganizerEvent extends EventInput {
+  id: number;
+  image_url: string | null;
+  status: EventStatus;
+  rejection_reason: string | null;
+  created_at: string;
+}
