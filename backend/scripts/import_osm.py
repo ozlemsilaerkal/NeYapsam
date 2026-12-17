@@ -6,6 +6,8 @@
     python -m scripts.import_osm --save osm.json      # ham yanıtı dosyaya da kaydet
     python -m scripts.import_osm --from-file osm.json # internete çıkmadan, kayıtlı dosyadan
 
+Fotoğraflar için ardından: python -m scripts.fetch_photos
+
 Tekrar çalıştırmak güvenlidir: her yer (osm_type, osm_id) ile tanınır, aynı yer ikinci kez
 eklenmez, sadece bilgileri güncellenir. Küratörlü (elle eklenmiş) kayıtlara dokunulmaz.
 """
@@ -171,7 +173,8 @@ def import_places(data: dict) -> None:
                 kept_curated += 1  # elle girdiğin bilgiler OSM'ninkinden önceliklidir
                 continue
             else:
-                existing.sqlmodel_update(place.model_dump())
+                # Fotoğraf alanları fetch_photos betiğinden gelir; OSM güncellemesi onları silmesin
+                existing.sqlmodel_update(place.model_dump(exclude={"image_url", "image_attribution"}))
                 session.add(existing)
                 updated += 1
             per_category[place.category.value] += 1

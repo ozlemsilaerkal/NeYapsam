@@ -44,7 +44,7 @@ flowchart LR
         Weather["Hava servisi<br/>15 dk önbellek"]
         Admin["/places · /events<br/>X-Admin-Key"]
         DB[("SQLite")]
-        Scripts["İçe aktarma betikleri<br/>seed_curated · import_osm"]
+        Scripts["İçe aktarma betikleri<br/>seed_curated · import_osm · fetch_photos"]
     end
 
     OpenMeteo["Open-Meteo<br/>hava, gün batımı"]
@@ -124,6 +124,7 @@ pip install -r requirements.txt
 copy .env.example .env               # ADMIN_KEY değerini doldur
 python -m scripts.seed_curated       # küratörlü Muğla yerleri
 python -m scripts.import_osm         # OpenStreetMap'ten kafe, park, müze...
+python -m scripts.fetch_photos       # Wikimedia Commons'tan yer fotoğrafları
 
 uvicorn app.main:app --reload --host 0.0.0.0
 ```
@@ -174,7 +175,7 @@ backend/
     services/weather.py   Open-Meteo istemcisi ve önbellek
     recommendation/       scoring.py (skor formülü), geo.py (Haversine)
     security.py           X-Admin-Key kontrolü
-  scripts/                seed_curated.py, import_osm.py
+  scripts/                seed_curated.py, import_osm.py, fetch_photos.py
   tests/                  pytest testleri
 mobile/
   src/app/                Ekranlar (expo-router: her dosya bir ekran)
@@ -186,7 +187,8 @@ tools/
 
 ## Tasarım kararları
 
-- **Sosyal medyadan veri çekilmez (scraping yok).** Bu, platformların kullanım şartlarına aykırı. Etkinlikleri admin elle ekler.
+- **Sosyal medyadan veri çekilmez (scraping yok).** Bu, platformların kullanım şartlarına aykırı. Etkinlikleri admin ya da kayıtlı organizatörler ekler; organizatör etkinlikleri admin onayından sonra yayına girer.
+- **Fotoğraflar sadece Wikimedia Commons'tan.** Oradaki her dosya özgür lisanslı; yazar ve lisans bilgisi kaydedilip uygulamada gösterilir. Fotoğrafı olmayan yerlerde kategori görseli kullanılır.
 - **Zamanlar UTC olarak saklanır.** SQLite saat dilimi tutamadığı için bütün zamanlar UTC'ye çevrilip saklanır. Saat dilimi belirtilmeden gelen girişler Türkiye saati (UTC+3) kabul edilir.
 - **OSM kayıtları `(osm_type, osm_id)` çiftiyle tanınır.** OpenStreetMap'te node, way ve relation numaraları birbirinden bağımsızdır, yani aynı numara farklı türlerde farklı yerleri gösterebilir. İçe aktarma betiği tekrar çalıştırılabilir ve elle girilen küratörlü kayıtların üzerine yazmaz.
 - **Koordinatlar uydurulmaz.** Küratörlü yerlerin koordinatları OpenStreetMap'ten doğrulanır. Doğrulanamayan bir yer (ör. Mobolla Antik Kenti) koordinatı girilene kadar atlanır.

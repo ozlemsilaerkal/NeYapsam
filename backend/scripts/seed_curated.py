@@ -106,7 +106,8 @@ def seed() -> None:
                 session.add(Place.model_validate(data))
                 added += 1
             else:
-                existing.sqlmodel_update(data.model_dump())
+                # Sadece burada yazılı alanlar güncellenir (ör. fetch_photos'un eklediği fotoğraf kalır)
+                existing.sqlmodel_update(data.model_dump(exclude_unset=True))
                 session.add(existing)
                 updated += 1
         session.commit()
