@@ -200,3 +200,7 @@ mobile/
 
 - Yer verileri © [OpenStreetMap katkıcıları](https://www.openstreetmap.org/copyright), ODbL lisansıyla.
 - Hava durumu verileri: [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0 lisansıyla.
+
+## Lisans
+
+Kod [MIT lisansı](LICENSE) ile paylaşılmıştır © 2026 Özlem Sıla Erkal. Yukarıdaki veri kaynaklarının kendi lisansları geçerlidir.
