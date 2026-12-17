@@ -100,6 +100,17 @@ class OsmType(str, Enum):
     relation = "relation"
 
 
+def check_url(value: Optional[str]) -> Optional[str]:
+    """Bağlantı alanları sadece web adresi ya da sunucunun kendi yüklemeleri olabilir.
+    ("javascript:..." gibi adresler uygulamada açılınca zararlı olabilir.)"""
+    if value is None:
+        return None
+    value = value.strip()
+    if not value.startswith(("https://", "http://", "/uploads/")):
+        raise ValueError("Bağlantı http:// veya https:// ile başlamalı")
+    return value
+
+
 def check_osm_pair(osm_type, osm_id) -> None:
     if (osm_type is None) != (osm_id is None):
         raise ValueError("osm_type ve osm_id birlikte verilmeli (ya ikisi de ya hiçbiri)")
@@ -149,6 +160,13 @@ class PlaceBase(SQLModel):
     osm_type: Optional[OsmType] = None
     osm_id: Optional[int] = None
     image_url: Optional[str] = Field(default=None, max_length=500)
+    # Fotoğraf başkasınınsa lisansın istediği atıf (ör. "Foto: Ali Veli, CC BY-SA 4.0, Wikimedia Commons")
+    image_attribution: Optional[str] = Field(default=None, max_length=300)
+
+    @field_validator("image_url")
+    @classmethod
+    def valid_image_url(cls, value):
+        return check_url(value)
 
     @model_validator(mode="after")
     def osm_pair(self):
@@ -186,6 +204,12 @@ class PlaceUpdate(SQLModel):
     osm_type: Optional[OsmType] = None
     osm_id: Optional[int] = None
     image_url: Optional[str] = Field(default=None, max_length=500)
+    image_attribution: Optional[str] = Field(default=None, max_length=300)
+
+    @field_validator("image_url")
+    @classmethod
+    def valid_image_url(cls, value):
+        return check_url(value)
 
     @model_validator(mode="after")
     def no_null_required(self):
@@ -227,6 +251,11 @@ class EventBase(SQLModel):
     def assume_turkey_time(cls, value):
         return _assume_turkey_time(value)
 
+    @field_validator("source_url", "image_url")
+    @classmethod
+    def valid_urls(cls, value):
+        return check_url(value)
+
     @model_validator(mode="after")
     def ends_after_start(self):
         if self.ends_at is not None and self.ends_at <= self.starts_at:
@@ -234,8 +263,18 @@ class EventBase(SQLModel):
         return self
 
 
+class EventStatus(str, Enum):
+    pending = "pending"    # organizatör ekledi, admin onayı bekliyor (kimse görmez)
+    approved = "approved"  # yayında
+    rejected = "rejected"  # admin reddetti (sadece organizatörü görür, nedeniyle)
+
+
 class Event(EventBase, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
+    # None = admin ekledi. Organizatör hesabı silinirse etkinlikleri de silinir (CASCADE).
+    organizer_id: Optional[int] = Field(default=None, foreign_key="user.id", ondelete="CASCADE", index=True)
+    status: EventStatus = Field(default=EventStatus.approved, index=True)
+    rejection_reason: Optional[str] = Field(default=None, max_length=500)
     created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
 
 
@@ -246,6 +285,12 @@ class EventCreate(EventBase):
 class EventPublic(EventBase):
     id: int
     created_at: datetime
+
+
+class EventOrganizerView(EventPublic):
+    """Organizatörün kendi etkinliklerinde gördüğü ek bilgiler."""
+    status: EventStatus
+    rejection_reason: Optional[str]
 
 
 class EventUpdate(SQLModel):
@@ -268,6 +313,11 @@ class EventUpdate(SQLModel):
     def assume_turkey_time(cls, value):
         return _assume_turkey_time(value)
 
+    @field_validator("source_url", "image_url")
+    @classmethod
+    def valid_urls(cls, value):
+        return check_url(value)
+
     @model_validator(mode="after")
     def no_null_required(self):
         _reject_explicit_nulls(
@@ -276,3 +326,22 @@ class EventUpdate(SQLModel):
              "starts_at", "is_outdoor", "energy_level"},
         )
         return self
+
+
+# ---------- Beğeniler ----------
+
+
+class LikeKind(str, Enum):
+    place = "place"
+    event = "event"
+
+
+class Like(SQLModel, table=True):
+    # Aynı kullanıcı aynı şeyi iki kez beğenemez
+    __table_args__ = (UniqueConstraint("user_id", "kind", "item_id", name="uq_like"),)
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", ondelete="CASCADE", index=True)
+    kind: LikeKind
+    item_id: int  # Place.id ya da Event.id (kind'a göre)
+    created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)

@@ -12,6 +12,7 @@ _tmp_dir = Path(tempfile.mkdtemp(prefix="neyapsam-test-"))
 os.environ["DATABASE_URL"] = f"sqlite:///{_tmp_dir / 'test.db'}"
 os.environ["ADMIN_KEY"] = "test-anahtari"
 os.environ["JWT_SECRET"] = "test-icin-en-az-otuz-iki-karakterlik-gizli-anahtar"
+os.environ["UPLOAD_DIR"] = str(_tmp_dir / "uploads")
 
 from datetime import datetime, timedelta, timezone  # noqa: E402
 

@@ -3,11 +3,14 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app import models  # noqa: F401  (tabloların tanınması için import ediliyor)
+from app.config import UPLOAD_DIR
 from app.database import create_db_and_tables
+from app.images import ensure_dirs
 from app.auth import jwt_secret
-from app.routers import auth, events, places, recommendations, weather
+from app.routers import admin, auth, events, likes, organizer, places, recommendations, weather
 
 
 @asynccontextmanager
@@ -23,6 +26,13 @@ app.include_router(places.router)
 app.include_router(events.router)
 app.include_router(weather.router)
 app.include_router(recommendations.router)
+app.include_router(likes.router)
+app.include_router(organizer.router)
+app.include_router(admin.router)
+
+# Yüklenen fotoğraflar /uploads/... adresinden sunulur (sadece bu klasör; kod ya da .env asla)
+ensure_dirs()
+app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 
 
 @app.exception_handler(RequestValidationError)

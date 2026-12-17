@@ -155,3 +155,90 @@ X-Admin-Key: {{adminKey}}
 
 ### 404: Olmayan yer
 GET {{baseUrl}}/places/999999
+
+############################################################
+# HESAP, BEĞENİLER, ORGANİZATÖR ve ADMİN ONAYI
+# Sırayla çalıştır: önce kayıt ol, sonra token'lı istekler.
+############################################################
+
+### Organizatör olarak kayıt ol (zaten varsa aşağıdaki girişi kullan)
+# @name register
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "organizator@example.com",
+  "password": "deneme1234",
+  "display_name": "Test Organizatör",
+  "role": "organizer"
+}
+
+### Giriş yap
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "organizator@example.com",
+  "password": "deneme1234"
+}
+
+### Organizatör etkinlik ekler -> "pending" (onay bekliyor) olarak kaydedilir
+# @name orgEvent
+POST {{baseUrl}}/organizer/events
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.access_token}}
+
+{
+  "title": "Akustik Gece",
+  "category": "music",
+  "venue_name": "Test Kafe",
+  "latitude": 37.2153,
+  "longitude": 28.3636,
+  "starts_at": "2027-01-20T21:00"
+}
+
+### Kendi etkinliklerim (durum ve ret sebebiyle)
+GET {{baseUrl}}/organizer/events
+Authorization: Bearer {{login.response.body.access_token}}
+
+### Afiş yükle (JPEG/PNG/WEBP, en fazla 5 MB) - dosya yolunu kendine göre değiştir
+POST {{baseUrl}}/organizer/events/{{orgEvent.response.body.id}}/image
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: multipart/form-data; boundary=sinir
+
+--sinir
+Content-Disposition: form-data; name="file"; filename="afis.jpg"
+Content-Type: image/jpeg
+
+< ./ornek-afis.jpg
+--sinir--
+
+### Admin: onay bekleyenler
+GET {{baseUrl}}/admin/events?status=pending
+X-Admin-Key: {{adminKey}}
+
+### Admin: onayla -> artık herkese görünür
+POST {{baseUrl}}/admin/events/{{orgEvent.response.body.id}}/approve
+X-Admin-Key: {{adminKey}}
+
+### Admin: reddet (sebep organizatöre gösterilir)
+POST {{baseUrl}}/admin/events/{{orgEvent.response.body.id}}/reject
+Content-Type: application/json
+X-Admin-Key: {{adminKey}}
+
+{
+  "reason": "Etkinlik tarihi ve mekân bilgisi eksik"
+}
+
+### Beğen (yer veya etkinlik)
+PUT {{baseUrl}}/me/likes/event/{{orgEvent.response.body.id}}
+Authorization: Bearer {{login.response.body.access_token}}
+
+### Beğenilerim
+GET {{baseUrl}}/me/likes
+Authorization: Bearer {{login.response.body.access_token}}
+
+### Beğeniyi geri al
+DELETE {{baseUrl}}/me/likes/event/{{orgEvent.response.body.id}}
+Authorization: Bearer {{login.response.body.access_token}}

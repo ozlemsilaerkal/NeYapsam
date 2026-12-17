@@ -6,7 +6,8 @@ from sqlmodel import Session, select
 
 from app.auth import CurrentUser, create_access_token, hash_password, verify_password
 from app.database import get_session
-from app.models import User, UserPublic, UserRole
+from app.images import delete_uploaded_image
+from app.models import Event, User, UserPublic, UserRole
 from app.ratelimit import login_limiter, register_limiter
 
 router = APIRouter(prefix="/auth", tags=["Giriş"])
@@ -126,5 +127,9 @@ def delete_account(data: PasswordConfirm, user: CurrentUser, session: SessionDep
     # Token çalınmış olsa bile hesabın silinememesi için şifre tekrar istenir
     if not verify_password(data.password, user.password_hash):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Şifre hatalı.")
+    # Etkinlik kayıtları ve beğeniler veritabanında otomatik silinir (ON DELETE CASCADE);
+    # yüklenen fotoğraf dosyalarını ise diskten biz silmeliyiz
+    for event in session.exec(select(Event).where(Event.organizer_id == user.id)).all():
+        delete_uploaded_image(event.image_url)
     session.delete(user)
     session.commit()

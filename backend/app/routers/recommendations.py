@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
-from sqlmodel import Session, and_, col, or_, select
+from sqlmodel import Session, and_, col, select
 
 from app.database import get_session
 from app.models import (
@@ -15,6 +15,7 @@ from app.models import (
     PriceLevel,
     utcnow,
 )
+from app.queries import event_is_public, event_not_finished
 from app.recommendation.geo import bounding_box, haversine_km
 from app.recommendation.scoring import (
     Candidate,
@@ -70,6 +71,7 @@ class RecommendationItem(BaseModel):
     # sadece yerlerde dolu
     description: str | None = None
     image_url: str | None = None
+    image_attribution: str | None = None  # fotoğraf lisansının istediği atıf
 
 
 class RecommendationResponse(BaseModel):
@@ -168,16 +170,14 @@ def recommendations(
             price_level=place.price_level, energy_level=place.energy_level,
             score=result.score, reason=result.reason, score_breakdown=result.breakdown(),
             description=place.description, image_url=place.image_url,
+            image_attribution=place.image_attribution,
         ))
 
     # --- Etkinlikler: bitmemiş ve en geç EVENT_LOOKAHEAD_DAYS gün içinde başlayanlar ---
     now = utcnow()
-    not_finished = or_(
-        col(Event.ends_at) >= now,
-        and_(col(Event.ends_at).is_(None), col(Event.starts_at) >= now),
-    )
     soon = col(Event.starts_at) <= now + timedelta(days=EVENT_LOOKAHEAD_DAYS)
-    for event in session.exec(select(Event).where(in_box(Event), not_finished, soon)).all():
+    statement = select(Event).where(in_box(Event), event_is_public(), event_not_finished(now), soon)
+    for event in session.exec(statement).all():
         distance = haversine_km(lat, lon, event.latitude, event.longitude)
         if distance > max_distance_km:
             continue

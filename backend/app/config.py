@@ -17,5 +17,8 @@ ADMIN_KEY: str | None = os.getenv("ADMIN_KEY")
 JWT_SECRET: str | None = os.getenv("JWT_SECRET")
 ACCESS_TOKEN_DAYS = 7
 
+# Organizatörlerin yüklediği fotoğrafların klasörü (git'e girmez)
+UPLOAD_DIR: Path = Path(os.getenv("UPLOAD_DIR", BACKEND_DIR / "uploads"))
+
 # Varsayılan: backend/neyapsam.db. Testlerde başka bir dosya vermek için ortam değişkeni kullanılabilir.
 DATABASE_URL: str = os.getenv("DATABASE_URL", f"sqlite:///{BACKEND_DIR / 'neyapsam.db'}")
