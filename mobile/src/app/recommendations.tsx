@@ -143,7 +143,7 @@ export default function RecommendationsScreen() {
 
       {current && (
         <View style={styles.actions}>
-          <RoundButton label="✕" color={colors.danger} onPress={() => topCard.current?.swipe('left')} hint="Geç" />
+          <RoundButton label="✕" color={colors.nope} onPress={() => topCard.current?.swipe('left')} hint="Geç" />
           <Text style={styles.counter}>
             {index + 1} / {items.length}
           </Text>
@@ -188,9 +188,9 @@ const styles = StyleSheet.create({
   },
   roundLabel: { fontSize: 28, fontWeight: '700' },
   counter: { fontSize: 15, color: colors.textMuted },
-  headerLink: { fontSize: 17, color: colors.primary, fontWeight: '600' },
+  headerLink: { fontSize: 17, color: colors.primaryStrong, fontWeight: '600' },
   muted: { fontSize: 15, color: colors.textMuted, textAlign: 'center' },
-  notice: { fontSize: 13, color: colors.danger },
+  notice: { fontSize: 13, color: colors.textMuted },
   error: { fontSize: 16, color: colors.danger, textAlign: 'center' },
   endTitle: { fontSize: 24, fontWeight: '700', color: colors.text },
 });

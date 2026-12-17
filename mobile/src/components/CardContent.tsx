@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
   badge: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.primary,
+    color: colors.primaryStrong,
     backgroundColor: colors.primarySoft,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -65,7 +65,7 @@ const styles = StyleSheet.create({
   description: { fontSize: 15, lineHeight: 21, color: colors.textMuted },
   spacer: { flex: 1 },
   reasonBox: { backgroundColor: colors.primarySoft, borderRadius: 14, padding: 14, gap: 4 },
-  reasonLabel: { fontSize: 12, fontWeight: '700', color: colors.primary, textTransform: 'uppercase' },
+  reasonLabel: { fontSize: 12, fontWeight: '700', color: colors.primaryStrong, textTransform: 'uppercase' },
   reason: { fontSize: 17, color: colors.text },
   meta: { flexDirection: 'row', justifyContent: 'space-between' },
   metaText: { fontSize: 14, color: colors.textMuted },

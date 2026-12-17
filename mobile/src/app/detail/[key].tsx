@@ -134,7 +134,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 26, fontWeight: '700', color: colors.text },
   description: { fontSize: 15, lineHeight: 21, color: colors.textMuted },
   reasonBox: { backgroundColor: colors.primarySoft, borderRadius: 14, padding: 14, gap: 4 },
-  reasonLabel: { fontSize: 12, fontWeight: '700', color: colors.primary, textTransform: 'uppercase' },
+  reasonLabel: { fontSize: 12, fontWeight: '700', color: colors.primaryStrong, textTransform: 'uppercase' },
   reason: { fontSize: 17, color: colors.text },
   facts: {
     backgroundColor: colors.surface,

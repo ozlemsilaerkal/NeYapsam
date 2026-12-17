@@ -40,5 +40,5 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.7 },
   label: { fontSize: 16, color: colors.text },
-  selectedLabel: { color: colors.primary, fontWeight: '600' },
+  selectedLabel: { color: colors.primaryStrong, fontWeight: '600' },
 });

@@ -108,7 +108,7 @@ export function SwipeCard({ ref, item, onSwiped, onPress }: Props) {
           <Text style={[styles.stampText, { color: colors.primary }]}>BEĞEN</Text>
         </Animated.View>
         <Animated.View style={[styles.stamp, styles.nopeStamp, nopeStyle]} pointerEvents="none">
-          <Text style={[styles.stampText, { color: colors.danger }]}>GEÇ</Text>
+          <Text style={[styles.stampText, { color: colors.nope }]}>GEÇ</Text>
         </Animated.View>
       </Animated.View>
     </GestureDetector>
@@ -138,6 +138,6 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   likeStamp: { left: 24, borderColor: colors.primary, transform: [{ rotate: '-12deg' }] },
-  nopeStamp: { right: 24, borderColor: colors.danger, transform: [{ rotate: '12deg' }] },
+  nopeStamp: { right: 24, borderColor: colors.nope, transform: [{ rotate: '12deg' }] },
   stampText: { fontSize: 24, fontWeight: '800', letterSpacing: 2 },
 });

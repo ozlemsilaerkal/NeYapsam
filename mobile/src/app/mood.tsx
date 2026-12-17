@@ -58,6 +58,6 @@ export default function MoodScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   content: { padding: 20, gap: 28 },
-  link: { color: colors.primary, fontSize: 15, textDecorationLine: 'underline' },
+  link: { color: colors.primaryStrong, fontSize: 15, textDecorationLine: 'underline' },
   footer: { padding: 20, paddingTop: 8 },
 });
