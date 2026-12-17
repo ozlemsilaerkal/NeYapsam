@@ -180,6 +180,8 @@ mobile/
   src/app/                Ekranlar (expo-router: her dosya bir ekran)
   src/components/         SwipeCard, CardContent, Chip...
   src/lib/                API istemcisi, konum, tercihler, beğeniler
+tools/
+  make_icons.py           Uygulama ikonlarını koddan üretir (Pillow)
 ```
 
 ## Tasarım kararları
