@@ -4,6 +4,7 @@ import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { CardVisual } from '@/components/CardVisual';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { colors } from '@/constants/colors';
 import { categoryLabel } from '@/lib/categories';
@@ -44,6 +45,21 @@ export default function DetailScreen() {
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <Stack.Screen options={{ title: categoryLabel(item.category) }} />
       <ScrollView contentContainerStyle={styles.content}>
+        {item.image_url ? (
+          <View style={styles.photoBlock}>
+            <CardVisual
+              category={item.category}
+              imageUrl={item.image_url}
+              label={item.title}
+              style={styles.photo}
+            />
+            {/* Lisans (ör. CC BY-SA) fotoğrafın sahibini ve lisansı göstermemizi şart koşar */}
+            {item.image_attribution ? (
+              <Text style={styles.attribution}>{item.image_attribution}</Text>
+            ) : null}
+          </View>
+        ) : null}
+
         <MapView
           style={styles.map}
           initialRegion={{
@@ -134,6 +150,9 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   content: { padding: 16, gap: 16 },
+  photoBlock: { gap: 6 },
+  photo: { height: 240, borderRadius: 16 },
+  attribution: { fontSize: 12, color: colors.textMuted },
   map: { height: 220, borderRadius: 16 },
   title: { fontSize: 26, fontWeight: '700', color: colors.text },
   description: { fontSize: 15, lineHeight: 21, color: colors.textMuted },

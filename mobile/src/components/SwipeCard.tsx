@@ -134,6 +134,7 @@ const styles = StyleSheet.create({
     top: 28,
     borderWidth: 3,
     borderRadius: 10,
+    backgroundColor: 'rgba(255,255,255,0.92)', // fotoğrafın üstünde de okunsun
     paddingHorizontal: 12,
     paddingVertical: 4,
   },

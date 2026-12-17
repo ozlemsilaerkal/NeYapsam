@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { CardVisual } from '@/components/CardVisual';
 import { colors } from '@/constants/colors';
 import { categoryLabel } from '@/lib/categories';
 import { formatDistance, formatEventTime } from '@/lib/format';
@@ -43,6 +44,13 @@ export default function LikedScreen() {
           <Pressable
             onPress={() => router.push({ pathname: '/detail/[key]', params: { key } })}
             style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}>
+            <CardVisual
+              category={item.category}
+              imageUrl={item.image_url}
+              label={item.title}
+              style={styles.thumb}
+              small
+            />
             <View style={styles.rowText}>
               <Text style={styles.category}>{categoryLabel(item.category)}</Text>
               <Text style={styles.title}>{item.title}</Text>
@@ -78,6 +86,7 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 12,
   },
+  thumb: { width: 60, height: 60, borderRadius: 12 },
   rowText: { flex: 1, gap: 2 },
   category: { fontSize: 13, color: colors.textMuted },
   title: { fontSize: 17, fontWeight: '600', color: colors.text },
