@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import * as ImagePicker from 'expo-image-picker';
+import type { ImagePickerAsset } from 'expo-image-picker';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
@@ -30,9 +30,8 @@ import {
   uploadEventImage,
 } from '@/lib/api';
 import { ENERGY_OPTIONS, EVENT_CATEGORIES } from '@/lib/categories';
+import { pickImage } from '@/lib/pickImage';
 import type { Energy, EventCategory, EventInput, OrganizerEvent } from '@/lib/types';
-
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // sunucudaki sınırla aynı
 
 const CATEGORY_OPTIONS: { value: EventCategory; label: string }[] = [
   ...EVENT_CATEGORIES.map((c) => ({ value: c.value as EventCategory, label: `${c.emoji} ${c.label}` })),
@@ -145,7 +144,7 @@ export default function EventFormScreen() {
   const [original, setOriginal] = useState<OrganizerEvent | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY);
-  const [picked, setPicked] = useState<ImagePicker.ImagePickerAsset | null>(null);
+  const [picked, setPicked] = useState<ImagePickerAsset | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState<null | 'save' | 'delete'>(null);
@@ -176,22 +175,9 @@ export default function EventFormScreen() {
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }));
 
-  const pickImage = async () => {
-    // Galeri seçicisi: Android 13+ ve iOS'ta izin istemeden sistemin fotoğraf seçicisi açılır;
-    // uygulama sadece seçilen fotoğrafı görür, galerinin tamamına erişmez.
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: [4, 3],
-      quality: 0.8,
-    });
-    if (result.canceled) return;
-    const asset = result.assets[0];
-    if (asset.fileSize && asset.fileSize > MAX_IMAGE_BYTES) {
-      Alert.alert('Fotoğraf çok büyük', 'En fazla 5 MB olabilir. Daha küçük bir fotoğraf seç.');
-      return;
-    }
-    setPicked(asset);
+  const onPickImage = async () => {
+    const asset = await pickImage();
+    if (asset) setPicked(asset);
   };
 
   const onSave = async () => {
@@ -283,7 +269,7 @@ export default function EventFormScreen() {
         {/* Afiş */}
         <View style={styles.photoBlock}>
           <Text style={styles.label}>Afiş ya da fotoğraf (isteğe bağlı)</Text>
-          <Pressable onPress={pickImage} accessibilityRole="button" accessibilityLabel="Afiş seç">
+          <Pressable onPress={onPickImage} accessibilityRole="button" accessibilityLabel="Afiş seç">
             {picked ? (
               <Image source={{ uri: picked.uri }} style={styles.photo} contentFit="cover" />
             ) : (

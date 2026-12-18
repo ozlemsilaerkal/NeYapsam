@@ -18,6 +18,8 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 from app.config import UPLOAD_DIR
 
+# Alt klasörler: organizatör afişleri ve adminin yüklediği yer fotoğrafları
+FOLDERS = ("events", "places")
 EVENTS_DIR = UPLOAD_DIR / "events"
 EVENTS_URL_PREFIX = "/uploads/events/"
 
@@ -31,11 +33,21 @@ Image.MAX_IMAGE_PIXELS = MAX_PIXELS
 
 
 def ensure_dirs() -> None:
-    EVENTS_DIR.mkdir(parents=True, exist_ok=True)
+    for folder in FOLDERS:
+        (UPLOAD_DIR / folder).mkdir(parents=True, exist_ok=True)
 
 
 def save_event_image(file: BinaryIO) -> str:
+    return save_image(file, "events")
+
+
+def save_place_image(file: BinaryIO) -> str:
+    return save_image(file, "places")
+
+
+def save_image(file: BinaryIO, folder: str) -> str:
     """Resmi doğrular, küçültür, JPEG olarak kaydeder ve herkese açık yolunu döndürür."""
+    assert folder in FOLDERS
     data = file.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Fotoğraf en fazla 5 MB olabilir.")
@@ -60,20 +72,24 @@ def save_event_image(file: BinaryIO) -> str:
                 ensure_dirs()
                 name = f"{uuid.uuid4().hex}.jpg"
                 # exif parametresi verilmediği için EXIF (konum, cihaz bilgisi) kaydedilmez
-                img.save(EVENTS_DIR / name, "JPEG", quality=85, optimize=True)
+                img.save(UPLOAD_DIR / folder / name, "JPEG", quality=85, optimize=True)
     except HTTPException:
         raise
     except (UnidentifiedImageError, Image.DecompressionBombError, Image.DecompressionBombWarning, OSError, SyntaxError, ValueError):
         raise not_an_image
 
-    return EVENTS_URL_PREFIX + name
+    return f"/uploads/{folder}/{name}"
 
 
 def delete_uploaded_image(url: str | None) -> None:
-    """Sadece bizim yüklediğimiz dosyaları siler; dış bağlantılara dokunmaz."""
-    if not url or not url.startswith(EVENTS_URL_PREFIX):
+    """Sadece bizim yüklediğimiz dosyaları siler; dış bağlantılara (Wikimedia) dokunmaz."""
+    if not url:
         return
-    name = url.removeprefix(EVENTS_URL_PREFIX)
-    if "/" in name or "\\" in name or name.startswith("."):
-        return  # beklenmeyen biçim: asla klasör dışına çıkma
-    (EVENTS_DIR / name).unlink(missing_ok=True)
+    for folder in FOLDERS:
+        prefix = f"/uploads/{folder}/"
+        if url.startswith(prefix):
+            name = url.removeprefix(prefix)
+            if "/" in name or "\\" in name or name.startswith("."):
+                return  # beklenmeyen biçim: asla klasör dışına çıkma
+            (UPLOAD_DIR / folder / name).unlink(missing_ok=True)
+            return

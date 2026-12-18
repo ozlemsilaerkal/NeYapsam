@@ -29,6 +29,15 @@ function HeaderButtons() {
   const { user } = useAuth();
   return (
     <View style={styles.headerButtons}>
+      {user?.is_admin && (
+        <Pressable
+          onPress={() => router.push('/admin')}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel="Admin paneli">
+          <Text style={styles.headerIcon}>🛠️</Text>
+        </Pressable>
+      )}
       {user?.role === 'organizer' && (
         <Pressable
           onPress={() => router.push('/organizer')}
@@ -59,6 +68,7 @@ function Screens() {
 
   const signedIn = state.status === 'signedIn';
   const isOrganizer = state.status === 'signedIn' && state.user.role === 'organizer';
+  const isAdmin = state.status === 'signedIn' && state.user.is_admin === true;
 
   return (
     <Stack
@@ -92,6 +102,12 @@ function Screens() {
       <Stack.Protected guard={isOrganizer}>
         <Stack.Screen name="organizer/index" options={{ title: 'Etkinliklerim' }} />
         <Stack.Screen name="organizer/[id]" options={{ title: '' }} />
+      </Stack.Protected>
+
+      {/* Sadece admin hesapları. Bu sadece ekranı gizler; asıl kontrol sunucuda (403) */}
+      <Stack.Protected guard={isAdmin}>
+        <Stack.Screen name="admin/index" options={{ title: 'Admin paneli' }} />
+        <Stack.Screen name="admin/places" options={{ title: 'Yer fotoğrafları' }} />
       </Stack.Protected>
     </Stack>
   );

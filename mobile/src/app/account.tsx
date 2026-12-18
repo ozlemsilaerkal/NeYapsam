@@ -51,6 +51,9 @@ export default function AccountScreen() {
           <Text style={styles.role}>{ROLE_LABEL[user.role]}</Text>
         </View>
 
+        {user.is_admin && (
+          <PrimaryButton title="🛠️ Admin paneli" onPress={() => router.push('/admin')} />
+        )}
         {user.role === 'organizer' && (
           <PrimaryButton title="🎤 Etkinliklerim" onPress={() => router.push('/organizer')} />
         )}

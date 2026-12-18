@@ -132,6 +132,8 @@ class User(SQLModel, table=True):
     role: UserRole = UserRole.seeker
     # Artınca kullanıcının tüm eski token'ları geçersiz olur ("tüm cihazlardan çık", şifre değişikliği)
     token_version: int = 0
+    # Admin yetkisi API'den ASLA verilemez; sadece sunucuda: python -m scripts.make_admin <e-posta>
+    is_admin: bool = False
     created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
 
 
@@ -141,6 +143,7 @@ class UserPublic(SQLModel):
     email: str
     display_name: str
     role: UserRole
+    is_admin: bool = False
     created_at: datetime
 
 

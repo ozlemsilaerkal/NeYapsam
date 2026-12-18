@@ -138,6 +138,7 @@ uvicorn app.main:app --reload --host 0.0.0.0
 ```
 
 - API belgeleri: http://127.0.0.1:8000/docs
+- Telefondan admin olarak çalışmak için önce uygulamadan kayıt ol, sonra hesabına yetki ver: `python -m scripts.make_admin <e-posta>`. Uygulamada tekrar giriş yapınca 🛠️ admin paneli görünür: etkinlik onayı ve yerlere kendi fotoğrafını yükleme. Bu yetki API'den verilemez.
 - Admin işlemleri için sağ üstteki **Authorize** butonuna `ADMIN_KEY` değerini gir.
 - [`backend/requests.http`](backend/requests.http) dosyasında, VS Code REST Client eklentisiyle gönderilebilecek hazır istekler var.
 
@@ -176,7 +177,8 @@ Terminalde çıkan QR kodu telefondaki Expo Go uygulamasıyla okut. Telefonla bi
 | GET / PUT / DELETE | `/me/likes`, `/me/likes/{place\|event}/{id}` | Beğeniler |
 | GET / POST / PATCH / DELETE | `/organizer/events` | Organizatörün kendi etkinlikleri (onaya düşer) |
 | POST | `/organizer/events/{id}/image` | Afiş yükle (JPEG/PNG/WEBP, en fazla 5 MB) |
-| GET / POST | `/admin/events`, `/admin/events/{id}/approve\|reject` | Onay bekleyen etkinlikler. `X-Admin-Key` gerekir |
+| GET / POST | `/admin/events`, `/admin/events/{id}/approve\|reject` | Onay bekleyen etkinlikler. `X-Admin-Key` ya da admin hesabı gerekir |
+| POST / DELETE | `/admin/places/{id}/image` | Yere kendi fotoğrafını yükle / kaldır (admin) |
 | GET | `/health` | Sunucu ayakta mı? |
 
 ## Proje yapısı

@@ -29,6 +29,7 @@ app.include_router(recommendations.router)
 app.include_router(likes.router)
 app.include_router(organizer.router)
 app.include_router(admin.router)
+app.include_router(admin.places_router)
 
 # Yüklenen fotoğraflar /uploads/... adresinden sunulur (sadece bu klasör; kod ya da .env asla)
 ensure_dirs()

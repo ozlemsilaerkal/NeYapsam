@@ -5,6 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from app.database import get_session
+from app.images import delete_uploaded_image
 from app.models import (
     Place,
     PlaceCategory,
@@ -101,5 +102,6 @@ def update_place(place_id: int, data: PlaceUpdate, session: SessionDep):
 )
 def delete_place(place_id: int, session: SessionDep):
     place = _get_or_404(session, place_id)
+    delete_uploaded_image(place.image_url)  # yüklediğimiz fotoğraf diskte kalmasın
     session.delete(place)
     session.commit()

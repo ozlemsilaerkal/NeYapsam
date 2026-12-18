@@ -2,7 +2,9 @@ import type {
   Category,
   EventInput,
   Mood,
+  EventStatus,
   OrganizerEvent,
+  ServerPlace,
   RecommendationResponse,
   ServerLikedItem,
   User,
@@ -167,15 +169,47 @@ export const deleteMyEvent = (id: number) =>
   request<void>(`/organizer/events/${id}`, { method: 'DELETE' });
 
 /** Afiş yükler. uri: telefondaki dosyanın adresi (galeriden seçilen). */
-export function uploadEventImage(id: number, image: { uri: string; mimeType?: string | null }) {
+export function uploadEventImage(id: number, image: PickedImage) {
+  return uploadImage<OrganizerEvent>(`/organizer/events/${id}/image`, image);
+}
+
+export interface PickedImage {
+  uri: string; // telefondaki dosyanın adresi (galeriden seçilen)
+  mimeType?: string | null;
+}
+
+function uploadImage<T>(path: string, image: PickedImage): Promise<T> {
   const form = new FormData();
   const type = image.mimeType ?? 'image/jpeg';
   const ext = type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg';
   // React Native'de dosya, FormData'ya { uri, name, type } nesnesi olarak eklenir
-  form.append('file', { uri: image.uri, name: `afis.${ext}`, type } as unknown as Blob);
-  return request<OrganizerEvent>(`/organizer/events/${id}/image`, {
+  form.append('file', { uri: image.uri, name: `foto.${ext}`, type } as unknown as Blob);
+  return request<T>(path, {
     method: 'POST',
     form,
     timeoutMs: 60_000, // mobil veride büyük resim yüklemek uzun sürebilir
   });
 }
+
+// ---------- Admin (sadece is_admin hesaplar; sunucu ayrıca kontrol eder) ----------
+
+export const fetchAdminEvents = (status: EventStatus = 'pending') =>
+  request<OrganizerEvent[]>('/admin/events', { params: { status } });
+export const approveEvent = (id: number) =>
+  request<OrganizerEvent>(`/admin/events/${id}/approve`, { method: 'POST' });
+export const rejectEvent = (id: number, reason: string) =>
+  request<OrganizerEvent>(`/admin/events/${id}/reject`, { method: 'POST', body: { reason } });
+
+/** Tüm yerler (sunucu sayfa başına en fazla 200 verir; hepsi gelene kadar sayfa sayfa ister) */
+export async function fetchAllPlaces(): Promise<ServerPlace[]> {
+  const all: ServerPlace[] = [];
+  for (let offset = 0; ; offset += 200) {
+    const page = await request<ServerPlace[]>('/places', { params: { limit: '200', offset: String(offset) } });
+    all.push(...page);
+    if (page.length < 200) return all;
+  }
+}
+export const uploadPlaceImage = (id: number, image: PickedImage) =>
+  uploadImage<ServerPlace>(`/admin/places/${id}/image`, image);
+export const removePlaceImage = (id: number) =>
+  request<void>(`/admin/places/${id}/image`, { method: 'DELETE' });
